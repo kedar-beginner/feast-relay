@@ -3,9 +3,17 @@ import express from "express";
 import donationRoutes from
     "./modules/donations/donation.routes.js";
 
+import { errorHandler } from
+    "./middleware/errorHandler.js";
+
+import { notFound } from
+    "./middleware/notFound.js";
+
 const app = express();
 
-app.use(express.json());
+app.use(express.json({
+    limit: "100kb"
+}));
 
 app.get("/api/health", (_req, res) => {
     res.status(200).json({
@@ -16,5 +24,9 @@ app.get("/api/health", (_req, res) => {
 });
 
 app.use("/api/v1/donations", donationRoutes);
+
+app.use(notFound);
+
+app.use(errorHandler);
 
 export default app;

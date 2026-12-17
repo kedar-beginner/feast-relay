@@ -1,3 +1,5 @@
+import { AppError } from "../../errors/AppError.js";
+
 import type { Request, Response } from "express";
 
 import type { DonationService } from "./donation.service.js";
@@ -63,12 +65,7 @@ export class DonationController {
         const donation = await this.service.getDonationById(id);
 
         if (!donation) {
-            res.status(404).json({
-                success: false,
-                message: "Donation not found"
-            });
-
-            return;
+            throw new AppError("Donation not found", 404);
         }
 
         res.status(200).json({
