@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Build outputs
+dist/
+build/
+*.tsbuildinfo
+
+# Logs
+logs/
+*.log
+
+# Testing
+coverage/
+
+# Local databases
+*.sqlite
+*.sqlite3
+*.db
+*.sqlite-*
+
+# AWS credentials and private keys
+.aws/
+*.pem
+*.key
+*.ppk
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Editor configurations
+.vscode/
+.idea/
