@@ -1,25 +1,51 @@
 import { Router } from "express";
 
-import { DonationController } from "./donation.controller.js";
-
-import { DonationService } from "./donation.service.js";
+import {
+  DonationController,
+} from "./donation.controller.js";
 
 import {
-    InMemoryDonationRepository
+  DonationService,
+} from "./donation.service.js";
+
+import {
+  InMemoryDonationRepository,
 } from "./donation.repository.js";
 
 const router = Router();
 
-const repository = new InMemoryDonationRepository();
+export const donationRepository =
+  new InMemoryDonationRepository();
 
-const service = new DonationService(repository);
+export const donationService =
+  new DonationService(donationRepository);
 
-const controller = new DonationController(service);
+const donationController =
+  new DonationController(donationService);
 
-router.post("/", controller.createDonation);
+router.post(
+  "/",
+  donationController.createDonation,
+);
 
-router.get("/", controller.getAllDonations);
+router.get(
+  "/",
+  donationController.getAllDonations,
+);
 
-router.get("/:id", controller.getDonationById);
+router.get(
+  "/:id",
+  donationController.getDonationById,
+);
+
+router.patch(
+  "/:id/approve",
+  donationController.approveDonation,
+);
+
+router.patch(
+  "/:id/reject",
+  donationController.rejectDonation,
+);
 
 export default router;

@@ -2,9 +2,15 @@ import { AppError } from "../../errors/AppError.js";
 
 import type { Request, Response } from "express";
 
+import { z } from "zod";
+
 import type { DonationService } from "./donation.service.js";
 
 import { createDonationSchema } from "./donation.schema.js";
+
+const donationQuerySchema = z.strictObject({
+    available: z.enum(["true", "false"]).optional(),
+});
 
 export class DonationController {
     private readonly service: DonationService;
@@ -42,16 +48,36 @@ export class DonationController {
     };
 
     getAllDonations = async (
-        _req: Request,
-        res: Response
+        req: Request,
+        res: Response,
     ): Promise<void> => {
+        const result = donationQuerySchema.safeParse(
+            req.query,
+        );
 
-        const donations = await this.service.getAllDonations();
+        if (!result.success) {
+            res.status(400).json({
+                success: false,
+                message: "Invalid query parameters",
+                errors: result.error.issues,
+            });
+
+            return;
+        }
+
+        const donations =
+            result.data.available === "true"
+                ? await this.service
+                    .getAvailableDonations()
+                : await this.service
+                    .getAllDonations();
 
         res.status(200).json({
             success: true,
+
             count: donations.length,
-            data: donations
+
+            data: donations,
         });
     };
 
@@ -71,6 +97,42 @@ export class DonationController {
         res.status(200).json({
             success: true,
             data: donation
+        });
+    };
+
+    approveDonation = async (
+        req: Request<{ id: string }>,
+        res: Response,
+    ): Promise<void> => {
+        const donation =
+            await this.service.approveDonation(
+                req.params.id,
+            );
+
+        res.status(200).json({
+            success: true,
+
+            message: "Donation approved successfully",
+
+            data: donation,
+        });
+    };
+
+    rejectDonation = async (
+        req: Request<{ id: string }>,
+        res: Response,
+    ): Promise<void> => {
+        const donation =
+            await this.service.rejectDonation(
+                req.params.id,
+            );
+
+        res.status(200).json({
+            success: true,
+
+            message: "Donation rejected successfully",
+
+            data: donation,
         });
     };
 }
