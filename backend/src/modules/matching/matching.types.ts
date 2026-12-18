@@ -10,6 +10,14 @@ import type {
   NgoWithCapacity,
 } from "../ngos/ngo.types.js";
 
+import type {
+  RescueRouteDistance,
+  RescueTimeEstimate,
+  DeliveryRiskAssessment,
+  TravelTimeConfig,
+  DeliveryRiskConfig,
+} from "../geospatial/geospatial.types.js";
+
 export const REJECTION_REASONS = [
   "DONATION_NOT_AVAILABLE",
   "DONATION_EXPIRED",
@@ -80,4 +88,50 @@ export interface EligibilityReport {
   readonly ngos: CandidateFilterResult<NgoWithCapacity>;
 
   readonly summary: EligibilitySummary;
+}
+
+export interface RescueCandidate {
+  readonly donationId: string;
+
+  readonly volunteerId: string;
+
+  readonly ngoId: string;
+
+  readonly route: RescueRouteDistance;
+
+  readonly estimate: RescueTimeEstimate;
+
+  readonly risk: DeliveryRiskAssessment;
+}
+
+export interface CandidateGenerationConfig {
+  readonly travelTime: TravelTimeConfig;
+
+  readonly deliveryRisk: DeliveryRiskConfig;
+}
+
+export interface CandidateGenerationSummary {
+  readonly evaluatedCombinations: number;
+
+  readonly feasibleCombinations: number;
+
+  readonly infeasibleCombinations: number;
+
+  readonly distanceCalculations: number;
+
+  readonly naiveDistanceCalculations: number;
+
+  readonly avoidedDistanceCalculations: number;
+}
+
+export interface CandidateGenerationResult {
+  readonly eligibility: EligibilityReport;
+
+  readonly candidates: Generator<
+    RescueCandidate,
+    void,
+    unknown
+  >;
+
+  readonly distanceCalculations: number;
 }
