@@ -66,3 +66,56 @@ export interface RescueTimeEstimate {
 
   deliveryCompletedAt: string;
 }
+
+export const DELIVERY_RISK_LEVELS = [
+  "LOW",
+  "MODERATE",
+  "HIGH",
+  "CRITICAL",
+  "INFEASIBLE",
+] as const;
+
+export type DeliveryRiskLevel =
+  (typeof DELIVERY_RISK_LEVELS)[number];
+
+export interface DeliveryRiskConfig {
+  readonly minimumBufferMinutes: number;
+
+  readonly proportionalBuffer: number;
+
+  readonly lowRiskCoverage: number;
+
+  readonly highRiskCoverage: number;
+}
+
+export interface DeliveryRiskInput {
+  readonly currentTime: string;
+
+  readonly deliveryDeadline: string;
+
+  readonly deliveryCompletedAt: string;
+}
+
+export interface DeliveryRiskAssessment {
+  isFeasible: boolean;
+
+  meetsRequiredBuffer: boolean;
+
+  requiresIntervention: boolean;
+
+  estimatedDurationMinutes: number;
+
+  timeUntilDeadlineMinutes: number;
+
+  slackMinutes: number;
+
+  relativeSlack: number | null;
+
+  requiredBufferMinutes: number;
+
+  bufferCoverageRatio: number;
+
+  riskLevel: DeliveryRiskLevel;
+
+  riskScore: number;
+}
