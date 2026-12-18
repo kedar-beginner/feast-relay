@@ -6,6 +6,9 @@ import donationRoutes from
 import volunteerRoutes from
     "./modules/volunteers/volunteer.routes.js";
 
+import ngoRoutes from 
+    "./modules/ngos/ngo.routes.js";
+
 import { errorHandler } from
     "./middleware/errorHandler.js";
 
@@ -29,6 +32,8 @@ app.get("/api/health", (_req, res) => {
 app.use("/api/v1/donations", donationRoutes);
 
 app.use("/api/v1/volunteers", volunteerRoutes);
+
+app.use("/api/v1/ngos", ngoRoutes);
 
 app.use(notFound);
 
