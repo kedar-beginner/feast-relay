@@ -20,4 +20,3 @@ export const DEFAULT_TRAVEL_TIME_CONFIG: TravelTimeConfig = {
 
 export const MINUTES_PER_HOUR = 60;
 
-export const MILLISECONDS_PER_MINUTE = 60_000;

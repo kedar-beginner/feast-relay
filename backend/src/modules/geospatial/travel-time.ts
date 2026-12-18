@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 import {
   calculateRescueRouteDistance,
 } from "./distance.js";
@@ -7,8 +5,12 @@ import {
 import {
   DEFAULT_TRAVEL_TIME_CONFIG,
   MINUTES_PER_HOUR,
-  MILLISECONDS_PER_MINUTE,
 } from "./travel-time.config.js";
+
+import {
+  parseTimestamp,
+  MILLISECONDS_PER_MINUTE,
+} from "../../utils/time.js";
 
 import type {
   RescueTimeInput,
@@ -74,32 +76,6 @@ export function calculateTravelTimeMinutes(
   return (
     (roadDistanceKm / speed) * MINUTES_PER_HOUR
   );
-}
-
-const timestampSchema = z.iso.datetime({
-  offset: true,
-});
-
-function parseTimestamp(
-  timestamp: string,
-): number {
-  const result = timestampSchema.safeParse(timestamp);
-
-  if (!result.success) {
-    throw new RangeError(
-      "Invalid ISO timestamp",
-    );
-  }
-
-  const milliseconds = Date.parse(result.data);
-
-  if (!Number.isFinite(milliseconds)) {
-    throw new RangeError(
-      "Invalid ISO timestamp",
-    );
-  }
-
-  return milliseconds;
 }
 
 export function calculateWaitingTimeMinutes(
