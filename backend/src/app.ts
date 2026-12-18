@@ -6,7 +6,7 @@ import donationRoutes from
 import volunteerRoutes from
     "./modules/volunteers/volunteer.routes.js";
 
-import ngoRoutes from 
+import ngoRoutes from
     "./modules/ngos/ngo.routes.js";
 
 import { errorHandler } from
@@ -14,6 +14,9 @@ import { errorHandler } from
 
 import { notFound } from
     "./middleware/notFound.js";
+
+import matchingRoutes from
+    "./modules/matching/matching.routes.js";
 
 const app = express();
 
@@ -30,6 +33,11 @@ app.get("/api/health", (_req, res) => {
 });
 
 app.use("/api/v1/donations", donationRoutes);
+
+app.use(
+    "/api/v1/donations",
+    matchingRoutes,
+);
 
 app.use("/api/v1/volunteers", volunteerRoutes);
 
