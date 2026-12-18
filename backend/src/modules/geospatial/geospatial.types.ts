@@ -1,121 +1,131 @@
 import type {
-  VehicleType,
+    VehicleType,
 } from "../volunteers/volunteer.types.js";
 
 export interface Coordinates {
-  readonly latitude: number;
-  readonly longitude: number;
+    readonly latitude: number;
+    readonly longitude: number;
 }
 
 export interface RescueRouteDistance {
-  volunteerToPickupKm: number;
-  pickupToNgoKm: number;
-  totalDistanceKm: number;
+    volunteerToPickupKm: number;
+    pickupToNgoKm: number;
+    totalDistanceKm: number;
 }
 
 export interface TravelTimeConfig {
-  readonly vehicleSpeedsKmph: Readonly<
-    Record<VehicleType, number>
-  >;
+    readonly vehicleSpeedsKmph: Readonly<
+        Record<VehicleType, number>
+    >;
 
-  readonly roadDistanceMultiplier: number;
+    readonly roadDistanceMultiplier: number;
 
-  readonly pickupHandlingMinutes: number;
+    readonly pickupHandlingMinutes: number;
 
-  readonly deliveryHandlingMinutes: number;
+    readonly deliveryHandlingMinutes: number;
 }
 
 export interface RescueTimeInput {
-  readonly volunteer: Coordinates;
+    readonly volunteer: Coordinates;
 
-  readonly pickup: Coordinates;
+    readonly pickup: Coordinates;
 
-  readonly ngo: Coordinates;
+    readonly ngo: Coordinates;
 
-  readonly vehicleType: VehicleType;
+    readonly vehicleType: VehicleType;
 
-  readonly currentTime: string;
+    readonly currentTime: string;
 
-  readonly pickupAvailableAt: string;
+    readonly pickupAvailableAt: string;
 }
 
 export interface RescueTimeEstimate {
-  geographicalDistanceKm: number;
+    geographicalDistanceKm: number;
 
-  estimatedRoadDistanceKm: number;
+    estimatedRoadDistanceKm: number;
 
-  volunteerToPickupMinutes: number;
+    volunteerToPickupMinutes: number;
 
-  pickupToNgoMinutes: number;
+    pickupToNgoMinutes: number;
 
-  waitingMinutes: number;
+    waitingMinutes: number;
 
-  pickupHandlingMinutes: number;
+    pickupHandlingMinutes: number;
 
-  deliveryHandlingMinutes: number;
+    deliveryHandlingMinutes: number;
 
-  totalTravelMinutes: number;
+    totalTravelMinutes: number;
 
-  totalDurationMinutes: number;
+    totalDurationMinutes: number;
 
-  pickupArrivalAt: string;
+    pickupArrivalAt: string;
 
-  pickupCompletedAt: string;
+    pickupCompletedAt: string;
 
-  ngoArrivalAt: string;
+    ngoArrivalAt: string;
 
-  deliveryCompletedAt: string;
+    deliveryCompletedAt: string;
 }
 
 export const DELIVERY_RISK_LEVELS = [
-  "LOW",
-  "MODERATE",
-  "HIGH",
-  "CRITICAL",
-  "INFEASIBLE",
+    "LOW",
+    "MODERATE",
+    "HIGH",
+    "CRITICAL",
+    "INFEASIBLE",
 ] as const;
 
 export type DeliveryRiskLevel =
-  (typeof DELIVERY_RISK_LEVELS)[number];
+    (typeof DELIVERY_RISK_LEVELS)[number];
 
 export interface DeliveryRiskConfig {
-  readonly minimumBufferMinutes: number;
+    readonly minimumBufferMinutes: number;
 
-  readonly proportionalBuffer: number;
+    readonly proportionalBuffer: number;
 
-  readonly lowRiskCoverage: number;
+    readonly lowRiskCoverage: number;
 
-  readonly highRiskCoverage: number;
+    readonly highRiskCoverage: number;
 }
 
 export interface DeliveryRiskInput {
-  readonly currentTime: string;
+    readonly currentTime: string;
 
-  readonly deliveryDeadline: string;
+    readonly deliveryDeadline: string;
 
-  readonly deliveryCompletedAt: string;
+    readonly deliveryCompletedAt: string;
 }
 
 export interface DeliveryRiskAssessment {
-  isFeasible: boolean;
+    isFeasible: boolean;
 
-  meetsRequiredBuffer: boolean;
+    meetsRequiredBuffer: boolean;
 
-  requiresIntervention: boolean;
+    requiresIntervention: boolean;
 
-  estimatedDurationMinutes: number;
+    estimatedDurationMinutes: number;
 
-  timeUntilDeadlineMinutes: number;
+    timeUntilDeadlineMinutes: number;
 
-  slackMinutes: number;
+    slackMinutes: number;
 
-  relativeSlack: number | null;
+    relativeSlack: number | null;
 
-  requiredBufferMinutes: number;
+    requiredBufferMinutes: number;
 
-  bufferCoverageRatio: number;
+    bufferCoverageRatio: number;
 
-  riskLevel: DeliveryRiskLevel;
+    riskLevel: DeliveryRiskLevel;
 
-  riskScore: number;
+    riskScore: number;
+}
+
+export interface PrecomputedRescueTimeInput {
+    readonly route: RescueRouteDistance;
+
+    readonly vehicleType: VehicleType;
+
+    readonly currentTime: string;
+
+    readonly pickupAvailableAt: string;
 }
