@@ -1,0 +1,83 @@
+import type {
+  Donation,
+} from "../donations/donation.types.js";
+
+import type {
+  Volunteer,
+} from "../volunteers/volunteer.types.js";
+
+import type {
+  NgoWithCapacity,
+} from "../ngos/ngo.types.js";
+
+export const REJECTION_REASONS = [
+  "DONATION_NOT_AVAILABLE",
+  "DONATION_EXPIRED",
+  "DONATION_INVALID_QUANTITY",
+
+  "VOLUNTEER_NOT_AVAILABLE",
+  "VOLUNTEER_INSUFFICIENT_CAPACITY",
+
+  "NGO_INACTIVE",
+  "NGO_INSUFFICIENT_CAPACITY",
+  "NGO_INCOMPATIBLE_FOOD_TYPE",
+] as const;
+
+export type RejectionReason =
+  (typeof REJECTION_REASONS)[number];
+
+export interface EligibilityResult {
+  readonly eligible: boolean;
+
+  readonly reasons: readonly RejectionReason[];
+}
+
+export interface RejectedCandidate {
+  readonly id: string;
+
+  readonly reasons: readonly RejectionReason[];
+}
+
+export interface CandidateFilterResult<T> {
+  readonly eligible: readonly T[];
+
+  readonly rejected: readonly RejectedCandidate[];
+}
+
+export interface EligibilityInput {
+  readonly donation: Donation;
+
+  readonly volunteers: readonly Volunteer[];
+
+  readonly ngos: readonly NgoWithCapacity[];
+
+  readonly currentTime: string;
+}
+
+export interface EligibilitySummary {
+  readonly totalVolunteers: number;
+
+  readonly totalNgos: number;
+
+  readonly eligibleVolunteers: number;
+
+  readonly eligibleNgos: number;
+
+  readonly originalCombinations: number;
+
+  readonly remainingCombinations: number;
+
+  readonly eliminatedCombinations: number;
+
+  readonly reductionPercentage: number;
+}
+
+export interface EligibilityReport {
+  readonly donationEligibility: EligibilityResult;
+
+  readonly volunteers: CandidateFilterResult<Volunteer>;
+
+  readonly ngos: CandidateFilterResult<NgoWithCapacity>;
+
+  readonly summary: EligibilitySummary;
+}
