@@ -200,3 +200,46 @@ export interface CandidateScoringInput {
 
     readonly volunteerCapacity: number;
 }
+
+export interface MatchingInput
+    extends EligibilityInput {
+    readonly topK?: number;
+}
+
+export interface MatchingConfig {
+    readonly generation: CandidateGenerationConfig;
+
+    readonly scoring: ScoringConfig;
+}
+
+export interface MatchingSummary
+    extends CandidateGenerationSummary {
+    readonly preferredCombinations: number;
+
+    readonly fallbackCombinations: number;
+
+    readonly returnedRecommendations: number;
+
+    readonly requestedRecommendations: number;
+}
+
+export type MatchingOutcome =
+    | "DONATION_INELIGIBLE"
+    | "NO_ELIGIBLE_VOLUNTEERS"
+    | "NO_ELIGIBLE_NGOS"
+    | "NO_FEASIBLE_ROUTE"
+    | "FALLBACK_ONLY"
+    | "MATCH_FOUND";
+
+export interface MatchingResult {
+    readonly donationId: string;
+
+    readonly outcome: MatchingOutcome;
+
+    readonly recommendations:
+    readonly ScoredCandidate[];
+
+    readonly eligibility: EligibilityReport;
+
+    readonly summary: MatchingSummary;
+}
