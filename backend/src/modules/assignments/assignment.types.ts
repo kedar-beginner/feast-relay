@@ -129,3 +129,12 @@ export interface AssignmentIdempotencyRecord {
 
     readonly createdAt: string;
 }
+
+export interface AssignmentTimeoutResult {
+  readonly evaluatedAt: string;
+
+  readonly processedCount: number;
+
+  readonly timedOutAssignmentIds:
+    readonly string[];
+}

@@ -12,3 +12,53 @@ export const createAssignmentSchema =
 export type CreateAssignmentInput = z.infer<
   typeof createAssignmentSchema
 >;
+
+export const acceptAssignmentSchema =
+  z.strictObject({
+    expectedVersion: z.number()
+      .int()
+      .positive(),
+  });
+
+export const rejectAssignmentSchema =
+  z.strictObject({
+    expectedVersion: z.number()
+      .int()
+      .positive(),
+
+    reasonCode: z.enum([
+      "VOLUNTEER_DECLINED",
+      "VOLUNTEER_UNAVAILABLE",
+      "VEHICLE_BREAKDOWN",
+      "OTHER",
+    ]),
+  });
+
+export const cancelAssignmentSchema =
+  z.strictObject({
+    expectedVersion: z.number()
+      .int()
+      .positive(),
+
+    reasonCode: z.enum([
+      "VOLUNTEER_UNAVAILABLE",
+      "VEHICLE_BREAKDOWN",
+      "TRAFFIC_DISRUPTION",
+      "NGO_UNAVAILABLE",
+      "COORDINATOR_CANCELLED",
+      "DEADLINE_EXCEEDED",
+      "OTHER",
+    ]),
+  });
+
+export type AcceptAssignmentInput = z.infer<
+  typeof acceptAssignmentSchema
+>;
+
+export type RejectAssignmentInput = z.infer<
+  typeof rejectAssignmentSchema
+>;
+
+export type CancelAssignmentInput = z.infer<
+  typeof cancelAssignmentSchema
+>;

@@ -9,6 +9,9 @@ import type {
 
 import {
     createAssignmentSchema,
+    acceptAssignmentSchema,
+    rejectAssignmentSchema,
+    cancelAssignmentSchema,
 } from "./assignment.schema.js";
 
 export class AssignmentController {
@@ -91,6 +94,141 @@ export class AssignmentController {
             success: true,
 
             data: assignment,
+        });
+    };
+
+    acceptAssignment = async (
+        req: Request<{ id: string }>,
+
+        res: Response,
+    ): Promise<void> => {
+        const result =
+            acceptAssignmentSchema.safeParse(
+                req.body,
+            );
+
+        if (!result.success) {
+            res.status(400).json({
+                success: false,
+
+                message: "Invalid acceptance request",
+
+                errors: result.error.issues,
+            });
+
+            return;
+        }
+
+        const assignment =
+            await this.service.acceptAssignment(
+                req.params.id,
+
+                result.data,
+            );
+
+        res.status(200).json({
+            success: true,
+
+            message: "Assignment accepted successfully",
+
+            data: assignment,
+        });
+    };
+
+    rejectAssignment = async (
+        req: Request<{ id: string }>,
+
+        res: Response,
+    ): Promise<void> => {
+        const result =
+            rejectAssignmentSchema.safeParse(
+                req.body,
+            );
+
+        if (!result.success) {
+            res.status(400).json({
+                success: false,
+
+                message: "Invalid rejection request",
+
+                errors: result.error.issues,
+            });
+
+            return;
+        }
+
+        const assignment =
+            await this.service.rejectAssignment(
+                req.params.id,
+
+                result.data,
+            );
+
+        res.status(200).json({
+            success: true,
+
+            message:
+                "Assignment rejected and resources released",
+
+            data: assignment,
+        });
+    };
+
+    cancelAssignment = async (
+        req: Request<{ id: string }>,
+
+        res: Response,
+    ): Promise<void> => {
+        const result =
+            cancelAssignmentSchema.safeParse(
+                req.body,
+            );
+
+        if (!result.success) {
+            res.status(400).json({
+                success: false,
+
+                message: "Invalid cancellation request",
+
+                errors: result.error.issues,
+            });
+
+            return;
+        }
+
+        const assignment =
+            await this.service.cancelAssignment(
+                req.params.id,
+
+                result.data,
+            );
+
+        res.status(200).json({
+            success: true,
+
+            message:
+                "Assignment cancelled and resources released",
+
+            data: assignment,
+        });
+    };
+
+    processTimeouts = async (
+        _req: Request,
+
+        res: Response,
+    ): Promise<void> => {
+        const result =
+            await this.service
+                .processAcceptanceTimeouts();
+
+        res.status(200).json({
+            success: true,
+
+            message:
+                "Assignment timeouts processed",
+
+            data: result,
         });
     };
 }

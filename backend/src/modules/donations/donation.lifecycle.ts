@@ -26,12 +26,14 @@ export const DONATION_TRANSITIONS: Readonly<
   ASSIGNED: [
     "ACCEPTED",
     "AVAILABLE",
+    "EXPIRED",
     "EXCEPTION",
   ],
 
   ACCEPTED: [
     "PICKED_UP",
     "AVAILABLE",
+    "EXPIRED",
     "EXCEPTION",
   ],
 

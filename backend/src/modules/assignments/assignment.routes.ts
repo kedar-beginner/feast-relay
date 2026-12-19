@@ -46,4 +46,28 @@ router.get(
   assignmentController.getAssignmentById,
 );
 
+router.patch(
+  "/:id/accept",
+
+  assignmentController.acceptAssignment,
+);
+
+router.patch(
+  "/:id/reject",
+
+  assignmentController.rejectAssignment,
+);
+
+router.patch(
+  "/:id/cancel",
+
+  assignmentController.cancelAssignment,
+);
+
+router.post(
+  "/process-timeouts",
+
+  assignmentController.processTimeouts,
+);
+
 export default router;

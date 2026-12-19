@@ -39,6 +39,25 @@ import {
     resolveAssignmentReplay,
 } from "./assignment.idempotency.js";
 
+import {
+    acceptAssignmentInDraft,
+    releaseAssignmentInDraft,
+} from "./assignment.actions.js";
+
+import {
+    hasAcceptanceTimedOut,
+} from "./assignment.lifecycle.js";
+
+import type {
+    AcceptAssignmentInput,
+    RejectAssignmentInput,
+    CancelAssignmentInput,
+} from "./assignment.schema.js";
+
+import type {
+    AssignmentTimeoutResult,
+} from "./assignment.types.js";
+
 export class AssignmentService {
     constructor(
         private readonly repository:
@@ -441,6 +460,139 @@ export class AssignmentService {
                 }
 
                 return assignment;
+            },
+        );
+    }
+
+    async acceptAssignment(
+        assignmentId: string,
+
+        input: AcceptAssignmentInput,
+    ): Promise<Assignment> {
+        return this.repository.transaction(
+            (draft) =>
+                acceptAssignmentInDraft(
+                    draft,
+
+                    assignmentId,
+
+                    input.expectedVersion,
+
+                    this.clock(),
+                ),
+        );
+    }
+
+    async rejectAssignment(
+        assignmentId: string,
+
+        input: RejectAssignmentInput,
+    ): Promise<Assignment> {
+        return this.repository.transaction(
+            (draft) =>
+                releaseAssignmentInDraft(
+                    draft,
+
+                    assignmentId,
+
+                    input.expectedVersion,
+
+                    {
+                        nextStatus: "REJECTED",
+
+                        actor: "VOLUNTEER",
+
+                        currentTime: this.clock(),
+
+                        reasonCode: input.reasonCode,
+                    },
+                ),
+        );
+    }
+
+    async cancelAssignment(
+        assignmentId: string,
+
+        input: CancelAssignmentInput,
+    ): Promise<Assignment> {
+        return this.repository.transaction(
+            (draft) =>
+                releaseAssignmentInDraft(
+                    draft,
+
+                    assignmentId,
+
+                    input.expectedVersion,
+
+                    {
+                        nextStatus: "CANCELLED",
+
+                        actor: "COORDINATOR",
+
+                        currentTime: this.clock(),
+
+                        reasonCode: input.reasonCode,
+                    },
+                ),
+        );
+    }
+
+    async processAcceptanceTimeouts():
+        Promise<AssignmentTimeoutResult> {
+        return this.repository.transaction(
+            (draft) => {
+                const currentTime = this.clock();
+
+                const timedOutAssignmentIds:
+                    string[] = [];
+
+                for (
+                    const assignment of
+                    draft.assignments.values()
+                ) {
+                    if (
+                        !hasAcceptanceTimedOut(
+                            assignment,
+
+                            currentTime,
+                        )
+                    ) {
+                        continue;
+                    }
+
+                    const updated =
+                        releaseAssignmentInDraft(
+                            draft,
+
+                            assignment.id,
+
+                            assignment.version,
+
+                            {
+                                nextStatus: "TIMED_OUT",
+
+                                actor: "SYSTEM",
+
+                                currentTime,
+
+                                reasonCode:
+                                    "ACCEPTANCE_TIMEOUT",
+                            },
+                        );
+
+                    timedOutAssignmentIds.push(
+                        updated.id,
+                    );
+                }
+
+                return {
+                    evaluatedAt: currentTime,
+
+                    processedCount:
+                        timedOutAssignmentIds.length,
+
+                    timedOutAssignmentIds,
+                };
             },
         );
     }
