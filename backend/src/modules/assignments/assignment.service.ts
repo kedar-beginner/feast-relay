@@ -75,7 +75,16 @@ import type {
     RecoveryTriggerResult,
 } from "../recovery/recovery.trigger.js";
 
+import {
+    shouldRecoverAfterCancellation,
+} from "../recovery/recovery.policy.js";
+
 export type RejectedAssignmentResult =
+    Assignment & {
+        readonly recovery?: RecoveryTriggerResult;
+    };
+
+export type CancelledAssignmentResult =
     Assignment & {
         readonly recovery?: RecoveryTriggerResult;
     };
@@ -89,6 +98,9 @@ export class AssignmentService {
             () => new Date().toISOString(),
 
         private readonly recoveryTrigger?:
+            Pick<RecoveryTrigger, "trigger">,
+
+        private readonly cancellationRecoveryTrigger?:
             Pick<RecoveryTrigger, "trigger">,
     ) { }
 
@@ -265,27 +277,52 @@ export class AssignmentService {
         assignmentId: string,
 
         input: CancelAssignmentInput,
-    ): Promise<Assignment> {
-        return this.repository.transaction(
-            (draft) =>
-                releaseAssignmentInDraft(
-                    draft,
+    ): Promise<CancelledAssignmentResult> {
 
-                    assignmentId,
+        const cancelledAssignment =
+            this.repository.transaction(
+                (draft) =>
+                    releaseAssignmentInDraft(
+                        draft,
 
-                    input.expectedVersion,
+                        assignmentId,
 
-                    {
-                        nextStatus: "CANCELLED",
+                        input.expectedVersion,
 
-                        actor: "COORDINATOR",
+                        {
+                            nextStatus: "CANCELLED",
 
-                        currentTime: this.clock(),
+                            actor: "COORDINATOR",
 
-                        reasonCode: input.reasonCode,
-                    },
-                ),
-        );
+                            currentTime: this.clock(),
+
+                            reasonCode: input.reasonCode,
+                        },
+                    ),
+            );
+
+        if (!this.cancellationRecoveryTrigger) {
+            return cancelledAssignment;
+        }
+
+        if (
+            !shouldRecoverAfterCancellation(
+                input.reasonCode,
+            )
+        ) {
+            return cancelledAssignment;
+        }
+
+        const recovery =
+            await this.cancellationRecoveryTrigger.trigger(
+                cancelledAssignment.id,
+            );
+
+        return {
+            ...cancelledAssignment,
+
+            recovery,
+        };
     }
 
     async processAcceptanceTimeouts():

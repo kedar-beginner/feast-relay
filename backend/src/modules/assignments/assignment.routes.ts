@@ -32,6 +32,39 @@ export const assignmentRepository =
 const automaticRecoveryEnabled =
     process.env.AUTO_RECOVERY_ON_REJECTION === "true";
 
+const rejectionRecoveryEnabled =
+    process.env.AUTO_RECOVERY_ON_REJECTION === "true";
+
+
+const cancellationRecoveryEnabled =
+    process.env.AUTO_RECOVERY_ON_CANCELLATION === "true";
+
+
+const automaticRecoveryService =
+    new RecoveryService(
+        assignmentRepository,
+    );
+
+
+const automaticRecoveryTrigger =
+    new RecoveryTrigger(
+        automaticRecoveryService,
+    );
+
+export const assignmentService =
+    new AssignmentService(
+        assignmentRepository,
+
+        () => new Date().toISOString(),
+
+        rejectionRecoveryEnabled
+            ? automaticRecoveryTrigger
+            : undefined,
+
+        cancellationRecoveryEnabled
+            ? automaticRecoveryTrigger
+            : undefined,
+    );
 
 const rejectionRecoveryTrigger =
     automaticRecoveryEnabled
@@ -41,15 +74,6 @@ const rejectionRecoveryTrigger =
             ),
         )
         : undefined;
-
-export const assignmentService =
-  new AssignmentService(
-        assignmentRepository,
-
-        () => new Date().toISOString(),
-
-        rejectionRecoveryTrigger,
-    );
 
 const assignmentController =
   new AssignmentController(
