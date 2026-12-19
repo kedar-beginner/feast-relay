@@ -8,10 +8,14 @@ import {
   InMemoryNgoRepository,
 } from "./ngo.repository.js";
 
+import {
+  database,
+} from "../../database/database.instance.js";
+
 const router = Router();
 
 export const ngoRepository =
-  new InMemoryNgoRepository();
+  new InMemoryNgoRepository(database);
 
 export const ngoService =
   new NgoService(ngoRepository);

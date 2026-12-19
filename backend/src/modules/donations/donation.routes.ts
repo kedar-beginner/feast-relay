@@ -12,10 +12,14 @@ import {
   InMemoryDonationRepository,
 } from "./donation.repository.js";
 
+import {
+  database,
+} from "../../database/database.instance.js";
+
 const router = Router();
 
 export const donationRepository =
-  new InMemoryDonationRepository();
+  new InMemoryDonationRepository(database);
 
 export const donationService =
   new DonationService(donationRepository);

@@ -3,6 +3,10 @@ import type {
   NgoStatus,
 } from "./ngo.types.js";
 
+import {
+  InMemoryDatabase,
+} from "../../database/in-memory.database.js";
+
 export interface NgoRepository {
   create(ngo: Ngo): Promise<Ngo>;
 
@@ -19,12 +23,26 @@ export interface NgoRepository {
 }
 
 export class InMemoryNgoRepository
-  implements NgoRepository
-{
-  private ngos = new Map<string, Ngo>();
+  implements NgoRepository {
+
+  constructor(
+    private readonly database: InMemoryDatabase =
+      new InMemoryDatabase(),
+  ) { }
+
+  private get ngos(): Map<string, Ngo> {
+    return this.database.tables.ngos;
+  }
 
   async create(ngo: Ngo): Promise<Ngo> {
-    this.ngos.set(ngo.id, structuredClone(ngo));
+    if (this.ngos.has(ngo.id)) {
+      throw new Error("NGO already exists");
+    }
+
+    this.ngos.set(
+      ngo.id,
+      structuredClone(ngo),
+    );
 
     return structuredClone(ngo);
   }
