@@ -24,6 +24,9 @@ import assignmentRoutes from
 import recoveryRoutes from 
     "./modules/recovery/recovery.routes.js";
 
+import analyticsRoutes from 
+    "./modules/analytics/analytics.routes.js";
+
 const app = express();
 
 app.use(express.json({
@@ -57,6 +60,12 @@ app.use(
 app.use(
     "/api/v1/assignments",
     recoveryRoutes,
+);
+
+app.use(
+    "/api/v1/analytics",
+
+    analyticsRoutes,
 );
 
 app.use(notFound);
