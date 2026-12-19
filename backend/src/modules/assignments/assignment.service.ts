@@ -66,6 +66,10 @@ import type {
     FulfillmentCommand,
 } from "./assignment.fulfillment.js";
 
+import {
+    createAssignmentInDraft,
+} from "./assignment.creation.js";
+
 export class AssignmentService {
     constructor(
         private readonly repository:
@@ -100,6 +104,7 @@ export class AssignmentService {
 
         idempotencyKey?: string,
     ): Promise<Assignment> {
+
         const key =
             idempotencyKey === undefined
                 ? undefined
@@ -111,6 +116,7 @@ export class AssignmentService {
             createAssignmentFingerprint(input);
 
         if (key !== undefined) {
+
             const existing =
                 this.repository.findIdempotencyRecord(
                     key,
@@ -126,7 +132,9 @@ export class AssignmentService {
 
         return this.repository.transaction(
             (draft) => {
+
                 if (key !== undefined) {
+
                     const existing =
                         draft.assignmentIdempotency.get(
                             key,
@@ -142,325 +150,30 @@ export class AssignmentService {
 
                 const currentTime = this.clock();
 
-                const donation = draft.donations.get(
-                    input.donationId,
-                );
-
-                const volunteer = draft.volunteers.get(
-                    input.volunteerId,
-                );
-
-                const ngo = draft.ngos.get(
-                    input.ngoId,
-                );
-
-                if (!donation) {
-                    throw new AppError(
-                        "Donation not found",
-                        404,
-                    );
-                }
-
-                if (!volunteer) {
-                    throw new AppError(
-                        "Volunteer not found",
-                        404,
-                    );
-                }
-
-                if (!ngo) {
-                    throw new AppError(
-                        "NGO not found",
-                        404,
-                    );
-                }
-
-                if (donation.status !== "AVAILABLE") {
-                    throw new AppError(
-                        "Donation is no longer available",
-                        409,
-                    );
-                }
-
-                if (volunteer.status !== "AVAILABLE") {
-                    throw new AppError(
-                        "Volunteer is no longer available",
-                        409,
-                    );
-                }
-
-                if (ngo.status !== "ACTIVE") {
-                    throw new AppError(
-                        "NGO is no longer active",
-                        409,
-                    );
-                }
-
-                if (
-                    !Number.isSafeInteger(donation.quantity) ||
-                    donation.quantity <= 0
-                ) {
-                    throw new AppError(
-                        "Invalid donation quantity",
-                        409,
-                    );
-                }
-
-                if (
-                    volunteer.capacity < donation.quantity
-                ) {
-                    throw new AppError(
-                        "Volunteer capacity is insufficient",
-                        409,
-                    );
-                }
-
-                if (
-                    !ngo.acceptedFoodTypes.includes(
-                        donation.foodType,
-                    )
-                ) {
-                    throw new AppError(
-                        "NGO does not accept this food type",
-                        409,
-                    );
-                }
-
-                const capacityValues = [
-                    ngo.totalCapacity,
-                    ngo.reservedCapacity,
-                    ngo.receivedQuantity,
-                ];
-
-                if (
-                    capacityValues.some(
-                        (value) =>
-                            !Number.isSafeInteger(value) ||
-                            value < 0,
-                    )
-                ) {
-                    throw new AppError(
-                        "Invalid NGO capacity state",
-                        500,
-                    );
-                }
-
-                const remainingCapacity =
-                    ngo.totalCapacity -
-                    ngo.reservedCapacity -
-                    ngo.receivedQuantity;
-
-                if (
-                    remainingCapacity < donation.quantity
-                ) {
-                    throw new AppError(
-                        "NGO has insufficient remaining capacity",
-                        409,
-                    );
-                }
-
-                for (
-                    const existing of
-                    draft.assignments.values()
-                ) {
-                    if (
-                        !isActiveAssignment(existing.status)
-                    ) {
-                        continue;
-                    }
-
-                    if (
-                        existing.donationId === donation.id
-                    ) {
-                        throw new AppError(
-                            "Donation already has an active assignment",
-                            409,
-                        );
-                    }
-
-                    if (
-                        existing.volunteerId === volunteer.id
-                    ) {
-                        throw new AppError(
-                            "Volunteer already has an active assignment",
-                            409,
-                        );
-                    }
-                }
-
-                const matchingResult =
-                    findBestRescuePlans({
-                        donation,
-
-                        volunteers: [volunteer],
-
-                        ngos: [
-                            {
-                                ...ngo,
-                                remainingCapacity,
-                            },
-                        ],
-
+                const assignment =
+                    createAssignmentInDraft(
+                        draft,
+                        input,
                         currentTime,
-
-                        topK: 1,
-                    });
-
-                const candidate =
-                    matchingResult.recommendations[0];
-
-                if (!candidate) {
-                    throw new AppError(
-                        "Selected rescue plan is no longer feasible",
-                        409,
                     );
-                }
-
-                if (
-                    candidate.score.tier === "FALLBACK"
-                ) {
-                    throw new AppError(
-                        "Fallback recommendation requires coordinator review",
-                        409,
-                    );
-                }
-
-                validateDonationTransition(
-                    donation.status,
-                    "ASSIGNED",
-                );
-
-                const assignmentId = randomUUID();
-
-                if (draft.assignments.has(assignmentId)) {
-                    throw new AppError(
-                        "Assignment ID collision",
-                        409,
-                    );
-                }
-
-                const acceptanceDeadline =
-                    calculateAcceptanceDeadline(
-                        currentTime,
-                        donation.deliveryDeadline,
-                    );
-
-                const decision:
-                    AssignmentDecisionSnapshot = {
-                    matchingScore:
-                        candidate.score.totalScore,
-
-                    recommendationTier:
-                        candidate.score.tier,
-
-                    riskLevel:
-                        candidate.risk.riskLevel,
-
-                    riskScore:
-                        candidate.risk.riskScore,
-
-                    estimatedRoadDistanceKm:
-                        candidate.estimate
-                            .estimatedRoadDistanceKm,
-
-                    estimatedDurationMinutes:
-                        candidate.estimate
-                            .totalDurationMinutes,
-
-                    estimatedDeliveryAt:
-                        candidate.estimate
-                            .deliveryCompletedAt,
-
-                    deadlineSlackMinutes:
-                        candidate.risk.slackMinutes,
-
-                    evaluatedAt: currentTime,
-                };
-
-                const initialEvent: AssignmentEvent = {
-                    id: randomUUID(),
-
-                    fromStatus: null,
-
-                    toStatus: "ASSIGNED",
-
-                    actor: "COORDINATOR",
-
-                    timestamp: currentTime,
-
-                    reasonCode: null,
-                };
-
-                const assignment: Assignment = {
-                    id: assignmentId,
-
-                    donationId: donation.id,
-
-                    volunteerId: volunteer.id,
-
-                    ngoId: ngo.id,
-
-                    quantity: donation.quantity,
-
-                    status: "ASSIGNED",
-
-                    acceptanceDeadline,
-
-                    decision,
-
-                    history: [initialEvent],
-
-                    version: 1,
-
-                    createdAt: currentTime,
-
-                    updatedAt: currentTime,
-                };
-
-                draft.donations.set(donation.id, {
-                    ...donation,
-
-                    status: "ASSIGNED",
-
-                    updatedAt: currentTime,
-                });
-
-                draft.volunteers.set(volunteer.id, {
-                    ...volunteer,
-
-                    status: "ASSIGNED",
-
-                    updatedAt: currentTime,
-                });
-
-                draft.ngos.set(ngo.id, {
-                    ...ngo,
-
-                    reservedCapacity:
-                        ngo.reservedCapacity +
-                        donation.quantity,
-
-                    updatedAt: currentTime,
-                });
-
-                draft.assignments.set(
-                    assignment.id,
-                    assignment,
-                );
 
                 if (key !== undefined) {
+
                     draft.assignmentIdempotency.set(
                         key,
                         {
                             key,
 
-                            requestFingerprint: fingerprint,
+                            requestFingerprint:
+                                fingerprint,
 
-                            assignmentId: assignment.id,
+                            assignmentId:
+                                assignment.id,
 
-                            response: structuredClone(
-                                assignment,
-                            ),
+                            response:
+                                structuredClone(
+                                    assignment,
+                                ),
 
                             createdAt: currentTime,
                         },
