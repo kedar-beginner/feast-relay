@@ -2,11 +2,17 @@ import type {
     RecoveryExecutionResult,
 } from "./recovery.execution.js";
 
+import type {
+    RecoveryEventSource,
+} from "../analytics/recovery-event.types.js";
+
 
 export interface RecoveryExecutor {
 
     recoverAssignment(
         assignmentId: string,
+
+        source?: RecoveryEventSource,
     ): Promise<RecoveryExecutionResult>;
 }
 
@@ -38,12 +44,16 @@ export class RecoveryTrigger {
 
     async trigger(
         assignmentId: string,
+
+        source: RecoveryEventSource = "MANUAL",
     ): Promise<RecoveryTriggerResult> {
 
         try {
 
             return await this.executor.recoverAssignment(
                 assignmentId,
+
+                source,
             );
 
         } catch (error) {
@@ -52,6 +62,8 @@ export class RecoveryTrigger {
                 "Automatic recovery failed",
                 {
                     assignmentId,
+
+                    source,
 
                     error:
                         error instanceof Error

@@ -61,6 +61,8 @@ export class TimeoutRecoveryProcessor {
 
                 result = await this.trigger.trigger(
                     assignmentId,
+
+                    "ACCEPTANCE_TIMEOUT",
                 );
 
             } catch (error) {

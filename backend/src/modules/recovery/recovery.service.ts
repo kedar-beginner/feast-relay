@@ -10,6 +10,14 @@ import type {
     RecoveryExecutionResult,
 } from "./recovery.execution.js";
 
+import type {
+    RecoveryEventRecorder,
+} from "../analytics/recovery-event.recorder.js";
+
+import type {
+    RecoveryEventSource,
+} from "../analytics/recovery-event.types.js";
+
 
 export class RecoveryService {
 
@@ -19,23 +27,82 @@ export class RecoveryService {
 
         private readonly clock: () => string =
             () => new Date().toISOString(),
+
+        private readonly eventRecorder?:
+            Pick<RecoveryEventRecorder, "record">,
     ) { }
+
 
     async recoverAssignment(
         assignmentId: string,
+
+        source: RecoveryEventSource = "MANUAL",
     ): Promise<RecoveryExecutionResult> {
 
-        return this.repository.transaction(
-            (draft) => {
+        const startedAt = performance.now();
 
-                const currentTime = this.clock();
+        let assignmentFound = false;
 
-                return executeRecoveryInDraft(
-                    draft,
-                    assignmentId,
-                    currentTime,
+        let result: RecoveryExecutionResult;
+
+        try {
+
+            result = this.repository.transaction(
+                (draft) => {
+
+                    assignmentFound =
+                        draft.assignments.has(
+                            assignmentId,
+                        );
+
+                    const currentTime = this.clock();
+
+                    return executeRecoveryInDraft(
+                        draft,
+
+                        assignmentId,
+
+                        currentTime,
+                    );
+                },
+            );
+
+        } catch (error) {
+
+            if (assignmentFound) {
+
+                this.eventRecorder?.record(
+                    source,
+
+                    {
+                        outcome: "RECOVERY_FAILED",
+
+                        originalAssignmentId:
+                            assignmentId,
+
+                        replacement: null,
+
+                        requiresManualIntervention:
+                            true,
+
+                        evaluatedAt: this.clock(),
+                    },
+
+                    performance.now() - startedAt,
                 );
-            },
+            }
+
+            throw error;
+        }
+
+        this.eventRecorder?.record(
+            source,
+
+            result,
+
+            performance.now() - startedAt,
         );
+
+        return result;
     }
 }

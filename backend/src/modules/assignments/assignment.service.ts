@@ -277,6 +277,8 @@ export class AssignmentService {
         const recovery =
             await this.recoveryTrigger.trigger(
                 rejectedAssignment.id,
+
+                "VOLUNTEER_REJECTION",
             );
 
         return {
@@ -329,6 +331,8 @@ export class AssignmentService {
         const recovery =
             await this.cancellationRecoveryTrigger.trigger(
                 cancelledAssignment.id,
+
+                "ASSIGNMENT_CANCELLATION",
             );
 
         return {

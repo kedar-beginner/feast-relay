@@ -16,6 +16,10 @@ import {
     RecoveryController,
 } from "./recovery.controller.js";
 
+import {
+    recoveryEventRecorder,
+} from "../analytics/recovery-event.instance.js";
+
 
 const router = Router();
 
@@ -29,6 +33,10 @@ const assignmentRepository =
 export const recoveryService =
     new RecoveryService(
         assignmentRepository,
+
+        () => new Date().toISOString(),
+
+        recoveryEventRecorder,
     );
 
 

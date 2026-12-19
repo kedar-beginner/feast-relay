@@ -28,6 +28,10 @@ import {
     TimeoutRecoveryProcessor,
 } from "../recovery/recovery.timeout.js";
 
+import {
+    recoveryEventRecorder,
+} from "../analytics/recovery-event.instance.js";
+
 const router = Router();
 
 export const assignmentRepository =
@@ -51,6 +55,10 @@ const timeoutRecoveryEnabled =
 const automaticRecoveryService =
     new RecoveryService(
         assignmentRepository,
+
+        () => new Date().toISOString(),
+
+        recoveryEventRecorder,
     );
 
 
