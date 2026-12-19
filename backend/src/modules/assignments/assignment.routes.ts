@@ -16,15 +16,40 @@ import {
   AssignmentController,
 } from "./assignment.controller.js";
 
+import {
+    RecoveryTrigger,
+} from "../recovery/recovery.trigger.js";
+
+import {
+    RecoveryService,
+} from "../recovery/recovery.service.js";
+
 const router = Router();
 
 export const assignmentRepository =
   new InMemoryAssignmentRepository(database);
 
+const automaticRecoveryEnabled =
+    process.env.AUTO_RECOVERY_ON_REJECTION === "true";
+
+
+const rejectionRecoveryTrigger =
+    automaticRecoveryEnabled
+        ? new RecoveryTrigger(
+            new RecoveryService(
+                assignmentRepository,
+            ),
+        )
+        : undefined;
+
 export const assignmentService =
   new AssignmentService(
-    assignmentRepository,
-  );
+        assignmentRepository,
+
+        () => new Date().toISOString(),
+
+        rejectionRecoveryTrigger,
+    );
 
 const assignmentController =
   new AssignmentController(

@@ -70,6 +70,16 @@ import {
     createAssignmentInDraft,
 } from "./assignment.creation.js";
 
+import type {
+    RecoveryTrigger,
+    RecoveryTriggerResult,
+} from "../recovery/recovery.trigger.js";
+
+export type RejectedAssignmentResult =
+    Assignment & {
+        readonly recovery?: RecoveryTriggerResult;
+    };
+
 export class AssignmentService {
     constructor(
         private readonly repository:
@@ -77,6 +87,9 @@ export class AssignmentService {
 
         private readonly clock: () => string =
             () => new Date().toISOString(),
+
+        private readonly recoveryTrigger?:
+            Pick<RecoveryTrigger, "trigger">,
     ) { }
 
     async getAssignmentById(
@@ -208,27 +221,44 @@ export class AssignmentService {
         assignmentId: string,
 
         input: RejectAssignmentInput,
-    ): Promise<Assignment> {
-        return this.repository.transaction(
-            (draft) =>
-                releaseAssignmentInDraft(
-                    draft,
+    ): Promise<RejectedAssignmentResult> {
 
-                    assignmentId,
+        const rejectedAssignment =
+            this.repository.transaction(
+                (draft) =>
+                    releaseAssignmentInDraft(
+                        draft,
 
-                    input.expectedVersion,
+                        assignmentId,
 
-                    {
-                        nextStatus: "REJECTED",
+                        input.expectedVersion,
 
-                        actor: "VOLUNTEER",
+                        {
+                            nextStatus: "REJECTED",
 
-                        currentTime: this.clock(),
+                            actor: "VOLUNTEER",
 
-                        reasonCode: input.reasonCode,
-                    },
-                ),
-        );
+                            currentTime: this.clock(),
+
+                            reasonCode: input.reasonCode,
+                        },
+                    ),
+            );
+
+        if (!this.recoveryTrigger) {
+            return rejectedAssignment;
+        }
+
+        const recovery =
+            await this.recoveryTrigger.trigger(
+                rejectedAssignment.id,
+            );
+
+        return {
+            ...rejectedAssignment,
+
+            recovery,
+        };
     }
 
     async cancelAssignment(
