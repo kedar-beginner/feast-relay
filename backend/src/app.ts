@@ -18,6 +18,9 @@ import { notFound } from
 import matchingRoutes from
     "./modules/matching/matching.routes.js";
 
+import assignmentRoutes from 
+    "./modules/assignments/assignment.routes.js";
+
 const app = express();
 
 app.use(express.json({
@@ -42,6 +45,11 @@ app.use(
 app.use("/api/v1/volunteers", volunteerRoutes);
 
 app.use("/api/v1/ngos", ngoRoutes);
+
+app.use(
+  "/api/v1/assignments",
+  assignmentRoutes,
+);
 
 app.use(notFound);
 
