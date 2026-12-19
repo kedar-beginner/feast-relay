@@ -85,6 +85,8 @@ export interface AssignmentDecisionSnapshot {
 export interface Assignment {
     readonly id: string;
 
+    recoveryOfAssignmentId?: string;
+
     readonly donationId: string;
 
     readonly volunteerId: string;
