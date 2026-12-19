@@ -14,7 +14,8 @@
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "demo:rescue": "npm run demo:rescue --workspace=@feast-relay/backend",
-    "simulate": "npm run simulate --workspace=@feast-relay/backend --"
+    "simulate": "npm run simulate --workspace=@feast-relay/backend --",
+    "benchmark": "npm run benchmark --workspace=@feast-relay/backend --"
   },
   "author": "Kedar Kisan",
   "repository": {
