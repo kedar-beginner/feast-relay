@@ -17,6 +17,10 @@ import type {
     StatisticalSummary,
 } from "./benchmark.statistics.js";
 
+import {
+    exportBenchmarkReport,
+} from "./benchmark.export.js";
+
 
 function isScenario(
     value: string,
@@ -132,6 +136,18 @@ async function main(): Promise<void> {
                 type: "boolean",
 
                 default: false,
+            },
+
+            export: {
+                type: "boolean",
+
+                default: false,
+            },
+
+            output: {
+                type: "string",
+
+                default: "reports",
             },
         },
 
@@ -256,6 +272,38 @@ async function main(): Promise<void> {
     const durationMs =
         performance.now() - startedAt;
 
+    if (values.export) {
+
+        const exported =
+            await exportBenchmarkReport(
+                report,
+
+                values.output ?? "reports",
+            );
+
+
+        if (!values.json) {
+
+            console.log(
+                "\n=== EXPORTED BENCHMARK FILES ===\n",
+            );
+
+            console.table({
+
+                directory:
+                    exported.directory,
+
+                json:
+                    exported.jsonPath,
+
+                experiments:
+                    exported.experimentsCsvPath,
+
+                summary:
+                    exported.summaryCsvPath,
+            });
+        }
+    }
 
     if (values.json) {
 
