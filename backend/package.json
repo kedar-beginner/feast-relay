@@ -11,7 +11,9 @@
     "typecheck": "tsc --noEmit",
     "typecheck:test": "tsc -p tsconfig.test.json",
     "test": "node --import tsx --test tests/*.test.ts",
-    "demo:rescue": "node --import tsx --test --test-reporter=spec tests/rescue.e2e.test.ts"
+    "demo:rescue": "node --import tsx --test --test-reporter=spec tests/rescue.e2e.test.ts",
+    "simulate": "tsx src/simulation/simulation.cli.ts",
+    "benchmark": "tsx src/simulation/benchmark.cli.ts"
   },
   "dependencies": {
     "dotenv": "^18.0.10",
