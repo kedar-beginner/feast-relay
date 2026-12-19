@@ -12,6 +12,8 @@ function createEmptyState(): DatabaseState {
     ngos: new Map(),
 
     assignments: new Map(),
+
+    assignmentIdempotency: new Map(),
   };
 }
 

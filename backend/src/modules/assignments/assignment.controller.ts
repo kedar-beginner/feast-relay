@@ -1,90 +1,96 @@
 import type {
-  Request,
-  Response,
+    Request,
+    Response,
 } from "express";
 
 import type {
-  AssignmentService,
+    AssignmentService,
 } from "./assignment.service.js";
 
 import {
-  createAssignmentSchema,
+    createAssignmentSchema,
 } from "./assignment.schema.js";
 
 export class AssignmentController {
-  constructor(
-    private readonly service:
-      AssignmentService,
-  ) {}
+    constructor(
+        private readonly service:
+            AssignmentService,
+    ) { }
 
-  createAssignment = async (
-    req: Request,
+    createAssignment = async (
+        req: Request,
 
-    res: Response,
-  ): Promise<void> => {
-    const result =
-      createAssignmentSchema.safeParse(
-        req.body,
-      );
+        res: Response,
+    ): Promise<void> => {
+        const result =
+            createAssignmentSchema.safeParse(
+                req.body,
+            );
 
-    if (!result.success) {
-      res.status(400).json({
-        success: false,
+        if (!result.success) {
+            res.status(400).json({
+                success: false,
 
-        message: "Invalid assignment data",
+                message: "Invalid assignment data",
 
-        errors: result.error.issues,
-      });
+                errors: result.error.issues,
+            });
 
-      return;
-    }
+            return;
+        }
 
-    const assignment =
-      await this.service.createAssignment(
-        result.data,
-      );
+        const idempotencyKey = req.get(
+            "Idempotency-Key",
+        );
 
-    res.status(201).json({
-      success: true,
+        const assignment =
+            await this.service.createAssignment(
+                result.data,
 
-      message:
-        "Rescue assignment created successfully",
+                idempotencyKey,
+            );
 
-      data: assignment,
-    });
-  };
+        res.status(201).json({
+            success: true,
 
-  getAllAssignments = async (
-    _req: Request,
+            message:
+                "Rescue assignment created successfully",
 
-    res: Response,
-  ): Promise<void> => {
-    const assignments =
-      await this.service.getAllAssignments();
+            data: assignment,
+        });
+    };
 
-    res.status(200).json({
-      success: true,
+    getAllAssignments = async (
+        _req: Request,
 
-      count: assignments.length,
+        res: Response,
+    ): Promise<void> => {
+        const assignments =
+            await this.service.getAllAssignments();
 
-      data: assignments,
-    });
-  };
+        res.status(200).json({
+            success: true,
 
-  getAssignmentById = async (
-    req: Request<{ id: string }>,
+            count: assignments.length,
 
-    res: Response,
-  ): Promise<void> => {
-    const assignment =
-      await this.service.getAssignmentById(
-        req.params.id,
-      );
+            data: assignments,
+        });
+    };
 
-    res.status(200).json({
-      success: true,
+    getAssignmentById = async (
+        req: Request<{ id: string }>,
 
-      data: assignment,
-    });
-  };
+        res: Response,
+    ): Promise<void> => {
+        const assignment =
+            await this.service.getAssignmentById(
+                req.params.id,
+            );
+
+        res.status(200).json({
+            success: true,
+
+            data: assignment,
+        });
+    };
 }

@@ -342,3 +342,105 @@ test("assigned donation becomes ineligible for recommendations", async () => {
     "DONATION_INELIGIBLE",
   );
 });
+
+test("HTTP retry returns original assignment", async () => {
+  const input = await setupResources();
+
+  const key = "http-assignment-retry-001";
+
+  const first = await request(app)
+    .post(endpoint)
+    .set("Idempotency-Key", key)
+    .send(input)
+    .expect(201);
+
+  const second = await request(app)
+    .post(endpoint)
+    .set("Idempotency-Key", key)
+    .send(input)
+    .expect(201);
+
+  assert.deepEqual(
+    first.body,
+    second.body,
+  );
+
+  const ngo = await request(app)
+    .get(`/api/v1/ngos/${input.ngoId}`)
+    .expect(200);
+
+  assert.equal(
+    ngo.body.data.reservedCapacity,
+    150,
+  );
+});
+
+test("HTTP rejects conflicting request with reused key", async () => {
+  const input = await setupResources();
+
+  const key = "http-assignment-conflict-001";
+
+  await request(app)
+    .post(endpoint)
+    .set("Idempotency-Key", key)
+    .send(input)
+    .expect(201);
+
+  await request(app)
+    .post(endpoint)
+    .set("Idempotency-Key", key)
+    .send({
+      ...input,
+      volunteerId: "different-volunteer",
+    })
+    .expect(409);
+});
+
+test("HTTP rejects malformed idempotency key", async () => {
+  const input = await setupResources();
+
+  await request(app)
+    .post(endpoint)
+    .set("Idempotency-Key", "abc")
+    .send(input)
+    .expect(400);
+});
+
+test("concurrent HTTP retries return one assignment ID", async () => {
+  const input = await setupResources();
+
+  const key = "http-concurrent-retry-001";
+
+  const responses = await Promise.all(
+    Array.from(
+      { length: 10 },
+
+      () =>
+        request(app)
+          .post(endpoint)
+          .set("Idempotency-Key", key)
+          .send(input),
+    ),
+  );
+
+  for (const response of responses) {
+    assert.equal(response.status, 201);
+  }
+
+  const ids = new Set(
+    responses.map(
+      (response) => response.body.data.id,
+    ),
+  );
+
+  assert.equal(ids.size, 1);
+
+  const ngo = await request(app)
+    .get(`/api/v1/ngos/${input.ngoId}`)
+    .expect(200);
+
+  assert.equal(
+    ngo.body.data.reservedCapacity,
+    150,
+  );
+});

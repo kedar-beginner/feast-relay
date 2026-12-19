@@ -1,29 +1,35 @@
 import type {
-  Donation,
+    Donation,
 } from "../modules/donations/donation.types.js";
 
 import type {
-  Volunteer,
+    Volunteer,
 } from "../modules/volunteers/volunteer.types.js";
 
 import type {
-  Ngo,
+    Ngo,
 } from "../modules/ngos/ngo.types.js";
 
 import type {
-  Assignment,
+    Assignment,
+    AssignmentIdempotencyRecord,
 } from "../modules/assignments/assignment.types.js";
 
 export interface DatabaseState {
-  donations: Map<string, Donation>;
+    donations: Map<string, Donation>;
 
-  volunteers: Map<string, Volunteer>;
+    volunteers: Map<string, Volunteer>;
 
-  ngos: Map<string, Ngo>;
+    ngos: Map<string, Ngo>;
 
-  assignments: Map<string, Assignment>;
+    assignments: Map<string, Assignment>;
+
+    assignmentIdempotency: Map<
+        string,
+        AssignmentIdempotencyRecord
+    >;
 }
 
 export type TransactionOperation<T> = (
-  draft: DatabaseState,
+    draft: DatabaseState,
 ) => T;
