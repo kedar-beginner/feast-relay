@@ -58,6 +58,14 @@ import type {
     AssignmentTimeoutResult,
 } from "./assignment.types.js";
 
+import {
+    fulfillAssignmentInDraft,
+} from "./assignment.fulfillment.js";
+
+import type {
+    FulfillmentCommand,
+} from "./assignment.fulfillment.js";
+
 export class AssignmentService {
     constructor(
         private readonly repository:
@@ -594,6 +602,25 @@ export class AssignmentService {
                     timedOutAssignmentIds,
                 };
             },
+        );
+    }
+
+    async fulfillAssignment(
+        assignmentId: string,
+
+        command: FulfillmentCommand,
+    ): Promise<Assignment> {
+        return this.repository.transaction(
+            (draft) =>
+                fulfillAssignmentInDraft(
+                    draft,
+
+                    assignmentId,
+
+                    command,
+
+                    this.clock(),
+                ),
         );
     }
 }

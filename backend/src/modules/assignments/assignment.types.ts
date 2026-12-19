@@ -101,6 +101,8 @@ export interface Assignment {
 
     readonly history: readonly AssignmentEvent[];
 
+    readonly performance?: DeliveryPerformance;
+
     readonly version: number;
 
     readonly createdAt: string;
@@ -138,3 +140,28 @@ export interface AssignmentTimeoutResult {
   readonly timedOutAssignmentIds:
     readonly string[];
 }
+
+export interface DeliveryPerformance {
+  readonly predictedDurationMinutes: number;
+
+  readonly actualDurationMinutes: number;
+
+  readonly predictionErrorMinutes: number;
+
+  readonly absoluteErrorMinutes: number;
+
+  readonly actualSlackMinutes: number;
+
+  readonly lateByMinutes: number;
+
+  readonly deliveredOnTime: boolean;
+
+  readonly deliveredAt: string;
+}
+
+export type FulfillmentAction =
+  | "PICKUP"
+  | "START_TRANSIT"
+  | "DELIVER"
+  | "REPORT_EXCEPTION"
+  | "RESUME_TRANSIT";

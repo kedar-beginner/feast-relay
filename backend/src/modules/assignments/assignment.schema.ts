@@ -62,3 +62,33 @@ export type RejectAssignmentInput = z.infer<
 export type CancelAssignmentInput = z.infer<
   typeof cancelAssignmentSchema
 >;
+
+export const fulfillmentSchema =
+  z.strictObject({
+    expectedVersion: z.number()
+      .int()
+      .positive(),
+  });
+
+export const reportExceptionSchema =
+  z.strictObject({
+    expectedVersion: z.number()
+      .int()
+      .positive(),
+
+    reasonCode: z.enum([
+      "VEHICLE_BREAKDOWN",
+      "TRAFFIC_DISRUPTION",
+      "NGO_UNAVAILABLE",
+      "DEADLINE_EXCEEDED",
+      "OTHER",
+    ]),
+  });
+
+export type FulfillmentInput = z.infer<
+  typeof fulfillmentSchema
+>;
+
+export type ReportExceptionInput = z.infer<
+  typeof reportExceptionSchema
+>;

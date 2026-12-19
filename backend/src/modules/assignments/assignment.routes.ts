@@ -70,4 +70,44 @@ router.post(
   assignmentController.processTimeouts,
 );
 
+router.patch(
+  "/:id/pickup",
+
+  assignmentController.createFulfillmentHandler(
+    "PICKUP",
+  ),
+);
+
+router.patch(
+  "/:id/start-transit",
+
+  assignmentController.createFulfillmentHandler(
+    "START_TRANSIT",
+  ),
+);
+
+router.patch(
+  "/:id/deliver",
+
+  assignmentController.createFulfillmentHandler(
+    "DELIVER",
+  ),
+);
+
+router.patch(
+  "/:id/report-exception",
+
+  assignmentController.createFulfillmentHandler(
+    "REPORT_EXCEPTION",
+  ),
+);
+
+router.patch(
+  "/:id/resume-transit",
+
+  assignmentController.createFulfillmentHandler(
+    "RESUME_TRANSIT",
+  ),
+);
+
 export default router;

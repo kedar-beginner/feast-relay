@@ -14,6 +14,19 @@ import {
     cancelAssignmentSchema,
 } from "./assignment.schema.js";
 
+import {
+    fulfillmentSchema,
+    reportExceptionSchema,
+} from "./assignment.schema.js";
+
+import type {
+    FulfillmentAction,
+} from "./assignment.types.js";
+
+import type {
+    FulfillmentCommand,
+} from "./assignment.fulfillment.js";
+
 export class AssignmentController {
     constructor(
         private readonly service:
@@ -231,4 +244,80 @@ export class AssignmentController {
             data: result,
         });
     };
+
+    createFulfillmentHandler(
+        action: FulfillmentAction,
+    ) {
+        return async (
+            req: Request<{ id: string }>,
+
+            res: Response,
+        ): Promise<void> => {
+            let command: FulfillmentCommand;
+
+            if (action === "REPORT_EXCEPTION") {
+                const result =
+                    reportExceptionSchema.safeParse(
+                        req.body,
+                    );
+
+                if (!result.success) {
+                    res.status(400).json({
+                        success: false,
+
+                        message: "Invalid exception report",
+
+                        errors: result.error.issues,
+                    });
+
+                    return;
+                }
+
+                command = {
+                    action,
+
+                    input: result.data,
+                };
+            } else {
+                const result =
+                    fulfillmentSchema.safeParse(
+                        req.body,
+                    );
+
+                if (!result.success) {
+                    res.status(400).json({
+                        success: false,
+
+                        message: "Invalid fulfillment request",
+
+                        errors: result.error.issues,
+                    });
+
+                    return;
+                }
+
+                command = {
+                    action,
+
+                    input: result.data,
+                };
+            }
+
+            const assignment =
+                await this.service.fulfillAssignment(
+                    req.params.id,
+
+                    command,
+                );
+
+            res.status(200).json({
+                success: true,
+
+                message:
+                    "Assignment updated successfully",
+
+                data: assignment,
+            });
+        };
+    }
 }
