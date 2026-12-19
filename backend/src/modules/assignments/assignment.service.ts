@@ -79,6 +79,11 @@ import {
     shouldRecoverAfterCancellation,
 } from "../recovery/recovery.policy.js";
 
+import type {
+    TimeoutRecoveryProcessor,
+    TimeoutRecoverySummary,
+} from "../recovery/recovery.timeout.js";
+
 export type RejectedAssignmentResult =
     Assignment & {
         readonly recovery?: RecoveryTriggerResult;
@@ -87,6 +92,11 @@ export type RejectedAssignmentResult =
 export type CancelledAssignmentResult =
     Assignment & {
         readonly recovery?: RecoveryTriggerResult;
+    };
+
+export type ProcessedTimeoutResult =
+    AssignmentTimeoutResult & {
+        readonly recovery?: TimeoutRecoverySummary;
     };
 
 export class AssignmentService {
@@ -102,6 +112,9 @@ export class AssignmentService {
 
         private readonly cancellationRecoveryTrigger?:
             Pick<RecoveryTrigger, "trigger">,
+
+        private readonly timeoutRecoveryProcessor?:
+            Pick<TimeoutRecoveryProcessor, "process">,
     ) { }
 
     async getAssignmentById(
@@ -326,63 +339,81 @@ export class AssignmentService {
     }
 
     async processAcceptanceTimeouts():
-        Promise<AssignmentTimeoutResult> {
-        return this.repository.transaction(
-            (draft) => {
-                const currentTime = this.clock();
+        Promise<ProcessedTimeoutResult> {
 
-                const timedOutAssignmentIds:
-                    string[] = [];
+        const timeoutResult =
+            this.repository.transaction(
+                (draft) => {
 
-                for (
-                    const assignment of
-                    draft.assignments.values()
-                ) {
-                    if (
-                        !hasAcceptanceTimedOut(
-                            assignment,
+                    const currentTime = this.clock();
 
-                            currentTime,
-                        )
+                    const timedOutAssignmentIds:
+                        string[] = [];
+
+                    for (
+                        const assignment of
+                        draft.assignments.values()
                     ) {
-                        continue;
+
+                        if (
+                            !hasAcceptanceTimedOut(
+                                assignment,
+                                currentTime,
+                            )
+                        ) {
+                            continue;
+                        }
+
+                        const updated =
+                            releaseAssignmentInDraft(
+                                draft,
+
+                                assignment.id,
+
+                                assignment.version,
+
+                                {
+                                    nextStatus: "TIMED_OUT",
+
+                                    actor: "SYSTEM",
+
+                                    currentTime,
+
+                                    reasonCode:
+                                        "ACCEPTANCE_TIMEOUT",
+                                },
+                            );
+
+                        timedOutAssignmentIds.push(
+                            updated.id,
+                        );
                     }
 
-                    const updated =
-                        releaseAssignmentInDraft(
-                            draft,
+                    return {
+                        evaluatedAt: currentTime,
 
-                            assignment.id,
+                        processedCount:
+                            timedOutAssignmentIds.length,
 
-                            assignment.version,
+                        timedOutAssignmentIds,
+                    };
+                },
+            );
 
-                            {
-                                nextStatus: "TIMED_OUT",
+        if (!this.timeoutRecoveryProcessor) {
+            return timeoutResult;
+        }
 
-                                actor: "SYSTEM",
+        const recovery =
+            await this.timeoutRecoveryProcessor.process(
+                timeoutResult.timedOutAssignmentIds,
+            );
 
-                                currentTime,
+        return {
+            ...timeoutResult,
 
-                                reasonCode:
-                                    "ACCEPTANCE_TIMEOUT",
-                            },
-                        );
-
-                    timedOutAssignmentIds.push(
-                        updated.id,
-                    );
-                }
-
-                return {
-                    evaluatedAt: currentTime,
-
-                    processedCount:
-                        timedOutAssignmentIds.length,
-
-                    timedOutAssignmentIds,
-                };
-            },
-        );
+            recovery,
+        };
     }
 
     async fulfillAssignment(
