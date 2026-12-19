@@ -16,7 +16,7 @@ import {
 } from "./simulation.workload.js";
 
 import {
-    runBaselineSimulation,
+    runSimulation,
 } from "./simulation.runner.js";
 
 import type {
@@ -68,6 +68,10 @@ function printResult(
 
     console.table(result.responses);
 
+    console.log("\n=== RECOVERY OPERATIONS ===\n");
+
+    console.table(result.recovery);
+
 
     console.log("\n=== DELIVERY OUTCOMES ===\n");
 
@@ -100,6 +104,12 @@ async function main(): Promise<void> {
     const { values } = parseArgs({
 
         options: {
+
+            mode: {
+                type: "string",
+
+                default: "baseline",
+            },
 
             scenario: {
                 type: "string",
@@ -208,9 +218,27 @@ async function main(): Promise<void> {
         generateSimulationWorkload(config);
 
 
+    const mode = values.mode ?? "baseline";
+
+
+    if (
+        mode !== "baseline" &&
+        mode !== "recovery"
+    ) {
+
+        throw new Error(
+            "Invalid simulation mode. Use baseline or recovery.",
+        );
+    }
+
+
     const result =
-        await runBaselineSimulation(
+        await runSimulation(
             workload,
+
+            mode === "baseline"
+                ? "BASELINE"
+                : "RECOVERY_ENABLED",
         );
 
 

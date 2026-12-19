@@ -51,6 +51,31 @@ export interface SimulationResult {
         readonly staleEvents: number;
     };
 
+    readonly recovery: {
+
+        readonly attempted: number;
+
+        readonly successful: number;
+
+        readonly noReplacement: number;
+
+        readonly fallbackOnly: number;
+
+        readonly skipped: number;
+
+        readonly staleAssignments: number;
+
+        readonly alreadyRecovered: number;
+
+        readonly manualInterventions: number;
+
+        readonly recoveredDeliveredDonations: number;
+
+        readonly recoveredDeliveredMeals: number;
+
+        readonly recoveredOnTimeMeals: number;
+    };
+
 
     readonly deliveries: {
 
@@ -81,7 +106,7 @@ export interface SimulationResult {
         readonly averageDeliveryMinutes: number | null;
 
         readonly averagePredictionErrorMinutes:
-            number | null;
+        number | null;
 
         readonly deliveriesPerVolunteer: number;
     };

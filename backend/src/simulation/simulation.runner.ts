@@ -26,6 +26,18 @@ import type {
     SimulationResult,
 } from "./simulation.result.js";
 
+import {
+    executeSimulationRecovery,
+} from "./simulation.recovery.js";
+
+import type {
+    SimulationMode,
+} from "./simulation.result.js";
+
+import type {
+    Assignment,
+} from "../modules/assignments/assignment.types.js";
+
 
 function round(
     value: number,
@@ -53,8 +65,10 @@ function percentage(
 }
 
 
-export async function runBaselineSimulation(
+export async function runSimulation(
     workload: SimulationWorkload,
+
+    mode: SimulationMode,
 ): Promise<SimulationResult> {
 
     const startedAt = performance.now();
@@ -95,6 +109,197 @@ export async function runBaselineSimulation(
     let expiredBeforePickup = 0;
 
 
+    const recovery = {
+
+        attempted: 0,
+
+        successful: 0,
+
+        noReplacement: 0,
+
+        fallbackOnly: 0,
+
+        skipped: 0,
+
+        staleAssignments: 0,
+
+        alreadyRecovered: 0,
+
+        manualInterventions: 0,
+
+        recoveredDeliveredDonations: 0,
+
+        recoveredDeliveredMeals: 0,
+
+        recoveredOnTimeMeals: 0,
+    };
+
+
+    function scheduleAssignmentAttempt(
+        assignment: Assignment,
+
+        attemptNumber: number,
+    ): void {
+
+        scheduleVolunteerResponse(
+            environment,
+
+            assignment,
+
+            attemptNumber,
+
+            async (response) => {
+
+                switch (response.outcome) {
+
+                    case "ACCEPTED": {
+
+                        responses.accepted++;
+
+                        scheduleSimulationDelivery(
+                            environment,
+
+                            response.assignment,
+
+                            (delivery) => {
+
+                                if (
+                                    delivery.outcome ===
+                                    "EXPIRED_BEFORE_PICKUP"
+                                ) {
+                                    expiredBeforePickup++;
+                                }
+
+                                if (
+                                    delivery.outcome ===
+                                    "STALE_EVENT"
+                                ) {
+                                    responses.staleEvents++;
+                                }
+                            },
+                        );
+
+                        return;
+                    }
+
+
+                    case "REJECTED":
+
+                        responses.rejected++;
+
+                        break;
+
+
+                    case "CANCELLED":
+
+                        responses.cancelled++;
+
+                        break;
+
+
+                    case "TIMED_OUT":
+
+                        responses.timedOut++;
+
+                        break;
+
+
+                    case "STALE_EVENT":
+
+                        responses.staleEvents++;
+
+                        return;
+                }
+
+
+                if (mode === "BASELINE") {
+                    return;
+                }
+
+
+                const result =
+                    await executeSimulationRecovery(
+                        environment,
+
+                        response,
+                    );
+
+
+                if (!result) {
+                    return;
+                }
+
+
+                if (
+                    result.outcome ===
+                    "ALREADY_RECOVERED"
+                ) {
+
+                    recovery.alreadyRecovered++;
+
+                    return;
+                }
+
+
+                recovery.attempted++;
+
+
+                if (
+                    result.requiresManualIntervention
+                ) {
+                    recovery.manualInterventions++;
+                }
+
+
+                switch (result.outcome) {
+
+                    case "RECOVERED": {
+
+                        recovery.successful++;
+
+
+                        scheduleAssignmentAttempt(
+                            result.replacement,
+
+                            attemptNumber + 1,
+                        );
+
+                        break;
+                    }
+
+
+                    case "NO_REPLACEMENT_FOUND":
+
+                        recovery.noReplacement++;
+
+                        break;
+
+
+                    case "FALLBACK_ONLY":
+
+                        recovery.fallbackOnly++;
+
+                        break;
+
+
+                    case "SEARCH_SKIPPED":
+
+                        recovery.skipped++;
+
+                        break;
+
+
+                    case "STALE_ASSIGNMENT":
+
+                        recovery.staleAssignments++;
+
+                        break;
+                }
+            },
+        );
+    }
+
+
     scheduleDonationArrivals(
         environment,
 
@@ -109,7 +314,8 @@ export async function runBaselineSimulation(
 
 
             if (
-                dispatchResult.outcome === "FALLBACK_ONLY"
+                dispatchResult.outcome ===
+                "FALLBACK_ONLY"
             ) {
 
                 dispatch.fallbackOnly++;
@@ -118,9 +324,7 @@ export async function runBaselineSimulation(
             }
 
 
-            if (
-                dispatchResult.outcome !== "ASSIGNED"
-            ) {
+            if (dispatchResult.outcome !== "ASSIGNED") {
                 return;
             }
 
@@ -128,80 +332,13 @@ export async function runBaselineSimulation(
             dispatch.assigned++;
 
 
-            scheduleVolunteerResponse(
-                environment,
-
+            scheduleAssignmentAttempt(
                 dispatchResult.assignment,
 
                 1,
-
-                (response) => {
-
-                    switch (response.outcome) {
-
-                        case "ACCEPTED": {
-
-                            responses.accepted++;
-
-                            scheduleSimulationDelivery(
-                                environment,
-
-                                response.assignment,
-
-                                (delivery) => {
-
-                                    if (
-                                        delivery.outcome ===
-                                        "EXPIRED_BEFORE_PICKUP"
-                                    ) {
-                                        expiredBeforePickup++;
-                                    }
-
-                                    if (
-                                        delivery.outcome ===
-                                        "STALE_EVENT"
-                                    ) {
-                                        responses.staleEvents++;
-                                    }
-                                },
-                            );
-
-                            break;
-                        }
-
-
-                        case "REJECTED":
-
-                            responses.rejected++;
-
-                            break;
-
-
-                        case "CANCELLED":
-
-                            responses.cancelled++;
-
-                            break;
-
-
-                        case "TIMED_OUT":
-
-                            responses.timedOut++;
-
-                            break;
-
-
-                        case "STALE_EVENT":
-
-                            responses.staleEvents++;
-
-                            break;
-                    }
-                },
             );
         },
     );
-
 
     const execution =
         await environment.scheduler.run();
@@ -267,6 +404,25 @@ export async function runBaselineSimulation(
         delivered++;
 
         deliveredMeals += assignment.quantity;
+
+        if (
+            assignment.recoveryOfAssignmentId !==
+            undefined
+        ) {
+
+            recovery.recoveredDeliveredDonations++;
+
+            recovery.recoveredDeliveredMeals +=
+                assignment.quantity;
+
+            if (
+                deliveryPerformance.deliveredOnTime
+            ) {
+
+                recovery.recoveredOnTimeMeals +=
+                    assignment.quantity;
+            }
+        }
 
 
         totalDeliveryMinutes +=
@@ -336,8 +492,8 @@ export async function runBaselineSimulation(
             ngo.reservedCapacity < 0 ||
             ngo.receivedQuantity < 0 ||
             ngo.reservedCapacity +
-                ngo.receivedQuantity >
-                ngo.totalCapacity
+            ngo.receivedQuantity >
+            ngo.totalCapacity
         ) {
 
             throw new Error(
@@ -358,8 +514,8 @@ export async function runBaselineSimulation(
 
     if (
         dispatch.assigned +
-            dispatch.unmatched +
-            dispatch.fallbackOnly !==
+        dispatch.unmatched +
+        dispatch.fallbackOnly !==
         workloadSummary.donationCount
     ) {
 
@@ -369,10 +525,66 @@ export async function runBaselineSimulation(
     }
 
 
-    if (state.assignments.size !== dispatch.assigned) {
+    const expectedAssignmentCount =
+        dispatch.assigned +
+        recovery.successful;
+
+
+    if (
+        state.assignments.size !==
+        expectedAssignmentCount
+    ) {
 
         throw new Error(
-            "Unexpected replacement assignment in baseline",
+            "Simulation assignment accounting mismatch",
+        );
+    }
+
+
+    if (
+        mode === "BASELINE" &&
+        recovery.attempted !== 0
+    ) {
+
+        throw new Error(
+            "Baseline simulation attempted recovery",
+        );
+    }
+
+
+    if (
+        recovery.recoveredDeliveredMeals >
+        deliveredMeals
+    ) {
+
+        throw new Error(
+            "Recovered meals exceed total delivered meals",
+        );
+    }
+
+
+    if (
+        recovery.recoveredOnTimeMeals >
+        onTimeMeals
+    ) {
+
+        throw new Error(
+            "Recovered on-time meals exceed total on-time meals",
+        );
+    }
+
+
+    if (
+        recovery.successful +
+        recovery.noReplacement +
+        recovery.fallbackOnly +
+        recovery.skipped +
+        recovery.staleAssignments !==
+        recovery.attempted
+    ) {
+
+        throw new Error(
+            "Recovery outcome accounting mismatch",
         );
     }
 
@@ -428,7 +640,7 @@ export async function runBaselineSimulation(
 
         scenario: workloadSummary.scenario,
 
-        mode: "BASELINE",
+        mode,
 
         seed: workloadSummary.seed,
 
@@ -457,9 +669,9 @@ export async function runBaselineSimulation(
 
         dispatch,
 
-
         responses,
 
+        recovery,
 
         deliveries: {
 
@@ -560,4 +772,27 @@ export async function runBaselineSimulation(
                 round(executionTimeMs, 3),
         },
     };
+}
+
+export async function runBaselineSimulation(
+    workload: SimulationWorkload,
+): Promise<SimulationResult> {
+
+    return runSimulation(
+        workload,
+
+        "BASELINE",
+    );
+}
+
+
+export async function runRecoverySimulation(
+    workload: SimulationWorkload,
+): Promise<SimulationResult> {
+
+    return runSimulation(
+        workload,
+
+        "RECOVERY_ENABLED",
+    );
 }

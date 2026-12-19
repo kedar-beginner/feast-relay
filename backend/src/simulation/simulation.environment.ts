@@ -30,6 +30,14 @@ import type {
     SimulationWorkload,
 } from "./simulation.workload.js";
 
+import {
+    RecoveryService,
+} from "../modules/recovery/recovery.service.js";
+
+import {
+    RecoveryEventRecorder,
+} from "../modules/analytics/recovery-event.recorder.js";
+
 
 export interface SimulationEnvironment {
 
@@ -42,13 +50,15 @@ export interface SimulationEnvironment {
     readonly scheduler: SimulationScheduler;
 
     readonly assignmentRepository:
-        InMemoryAssignmentRepository;
+    InMemoryAssignmentRepository;
 
     readonly assignmentService:
-        AssignmentService;
+    AssignmentService;
 
     readonly eventRepository:
-        InMemoryRecoveryEventRepository;
+    InMemoryRecoveryEventRepository;
+
+    readonly recoveryService: RecoveryService;
 }
 
 
@@ -81,6 +91,23 @@ export function createSimulationEnvironment(
 
     const eventRepository =
         new InMemoryRecoveryEventRepository();
+
+    const eventRecorder =
+        new RecoveryEventRecorder(
+            eventRepository,
+
+            () => clock.nowISO(),
+        );
+
+
+    const recoveryService =
+        new RecoveryService(
+            assignmentRepository,
+
+            () => clock.nowISO(),
+
+            eventRecorder,
+        );
 
 
     const assignmentService =
@@ -152,5 +179,7 @@ export function createSimulationEnvironment(
         assignmentService,
 
         eventRepository,
+
+        recoveryService,
     };
 }
