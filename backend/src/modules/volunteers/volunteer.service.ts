@@ -68,27 +68,10 @@ export class VolunteerService {
         input: UpdateVolunteerAvailabilityInput
     ): Promise<Volunteer> {
 
-        const volunteer = await this.getVolunteerById(id);
-
-        if (
-            volunteer.status === "ASSIGNED" ||
-            volunteer.status === "ON_DELIVERY"
-        ) {
-            throw new AppError(
-                "Cannot change availability during an active assignment",
-                409
-            );
-        }
-
-        const updatedVolunteer: Volunteer = {
-            ...volunteer,
-
-            status: input.status,
-
-            updatedAt: new Date().toISOString()
-        };
-
-        return this.repository.update(updatedVolunteer);
+        return this.repository.updateAvailability(
+            id,
+            input.status
+        );
     }
 
     async updateLocation(
@@ -96,17 +79,10 @@ export class VolunteerService {
         input: UpdateVolunteerLocationInput
     ): Promise<Volunteer> {
 
-        const volunteer = await this.getVolunteerById(id);
-
-        const updatedVolunteer: Volunteer = {
-            ...volunteer,
-
-            latitude: input.latitude,
-            longitude: input.longitude,
-
-            updatedAt: new Date().toISOString()
-        };
-
-        return this.repository.update(updatedVolunteer);
+        return this.repository.updateLocation(
+            id,
+            input.latitude,
+            input.longitude
+        );
     }
 }

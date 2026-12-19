@@ -26,12 +26,14 @@ export const DONATION_TRANSITIONS: Readonly<
   ASSIGNED: [
     "ACCEPTED",
     "AVAILABLE",
+    "EXPIRED",
     "EXCEPTION",
   ],
 
   ACCEPTED: [
     "PICKED_UP",
     "AVAILABLE",
+    "EXPIRED",
     "EXCEPTION",
   ],
 
@@ -51,7 +53,9 @@ export const DONATION_TRANSITIONS: Readonly<
 
   EXPIRED: [],
 
-  EXCEPTION: [],
+  EXCEPTION: [
+    "IN_TRANSIT",
+  ],
 };
 
 export function canTransitionDonation(

@@ -9,6 +9,10 @@ import {
     validateDonationTransition,
 } from "./donation.lifecycle.js";
 
+import {
+    InMemoryDatabase,
+} from "../../database/in-memory.database.js";
+
 export interface DonationRepository {
     create(donation: Donation): Promise<Donation>;
 
@@ -33,7 +37,15 @@ export interface DonationRepository {
 
 export class InMemoryDonationRepository
     implements DonationRepository {
-    private donations = new Map<string, Donation>();
+        
+    constructor(
+        private readonly database: InMemoryDatabase =
+            new InMemoryDatabase(),
+    ) { }
+
+    private get donations(): Map<string, Donation> {
+        return this.database.tables.donations;
+    }
 
     async create(
         donation: Donation,
