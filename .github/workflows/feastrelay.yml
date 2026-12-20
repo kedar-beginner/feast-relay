@@ -1,0 +1,41 @@
+name: FeastRelay CI and release
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: feastrelay-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      STORAGE_DRIVER: memory
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238
+        with:
+          node-version: '26'
+          package-manager-cache: false
+      - name: Build and test in isolation
+        run: bash ops/check.sh
+      - name: Package and smoke test
+        run: bash ops/package.sh
+      - name: Publish main release
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: feastrelay-${{ github.sha }}
+          path: |
+            release.tgz
+            release.sha256
+          retention-days: 7
+          if-no-files-found: error
+          compression-level: 0
