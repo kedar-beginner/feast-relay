@@ -1,3 +1,4 @@
+import { guarded } from "../../database/durable.js";
 import { Router } from "express";
 
 import {
@@ -40,7 +41,7 @@ export const analyticsService =
 
 const analyticsController =
     new AnalyticsController(
-        analyticsService,
+        guarded(analyticsService),
     );
 
 

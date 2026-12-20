@@ -43,6 +43,14 @@ export class InMemoryRecoveryEventRepository
     }
 
 
+    restore(history: RecoveryEvent[], dropped: number): void {
+        if (history.length > this.maxEvents || !Number.isSafeInteger(dropped) || dropped < 0)
+            throw new Error("Invalid recovery history");
+        this.events.clear();
+        this.droppedEvents = dropped;
+        for (const event of history) this.append(event);
+    }
+
     append(event: RecoveryEvent): void {
 
         if (this.events.has(event.id)) {

@@ -1,3 +1,4 @@
+import { guarded } from "../../database/durable.js";
 import { Router } from "express";
 
 import {
@@ -30,7 +31,7 @@ export const matchingService =
   );
 
 const matchingController =
-  new MatchingController(matchingService);
+  new MatchingController(guarded(matchingService));
 
 router.get(
   "/:id/recommendations",

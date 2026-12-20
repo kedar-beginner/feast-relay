@@ -1,3 +1,4 @@
+import { guarded } from "../../database/durable.js";
 import { Router } from "express";
 
 import {
@@ -104,7 +105,7 @@ const rejectionRecoveryTrigger =
 
 const assignmentController =
     new AssignmentController(
-        assignmentService,
+        guarded(assignmentService),
     );
 
 router.post(

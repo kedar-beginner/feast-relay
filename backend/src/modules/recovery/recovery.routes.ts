@@ -1,3 +1,4 @@
+import { guarded } from "../../database/durable.js";
 import { Router } from "express";
 
 import {
@@ -42,7 +43,7 @@ export const recoveryService =
 
 const recoveryController =
     new RecoveryController(
-        recoveryService,
+        guarded(recoveryService),
     );
 
 
