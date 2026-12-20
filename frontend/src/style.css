@@ -317,7 +317,7 @@ label select {
   display: block;
   width: 100%;
 }
-[role] {
+main > [role] {
   padding: 12px 16px;
   margin-bottom: 12px;
   border-radius: 9px;
@@ -389,4 +389,197 @@ p {
   .metrics b {
     font-size: 23px;
   }
+}
+.street {
+  height: clamp(255px, 34vh, 410px);
+  isolation: isolate;
+  background: #e2ede9;
+}
+.pin b {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border: 2px solid white;
+  color: white;
+  border-radius: 50%;
+  font-size: 12px;
+  box-shadow: 0 2px 8px #11393255;
+}
+.geo > .mapfoot {
+  padding: 9px 16px;
+}
+.mapfoot button,
+.controls button,
+.choice button {
+  font-size: 13px;
+  padding: 6px 10px;
+}
+.live,
+.starter,
+.partners {
+  margin-bottom: 15px;
+}
+.live {
+  background: #103a33;
+  color: #fff;
+  padding: 15px 21px;
+}
+.live small {
+  color: #d1e4db;
+  font-size: 12px;
+}
+.live strong {
+  color: #cbf583;
+  font-size: 20px;
+  display: block;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 10px;
+  margin-top: 10px;
+}
+.starter {
+  background: #edf8d9;
+}
+.controls {
+  margin-top: 9px;
+}
+summary {
+  cursor: pointer;
+  color: #056b53;
+  font-weight: 600;
+  font-size: 13px;
+}
+fieldset label {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 13px;
+}
+.partners fieldset {
+  margin: 15px 0;
+  align-items: flex-end;
+}
+.partners label input[type="checkbox"] {
+  width: auto;
+  display: inline;
+  margin-left: 12px;
+}
+.choice,
+.report {
+  width: 100%;
+}
+.choice {
+  background: #f5f8f6;
+  padding: 14px;
+  border: 1px solid #d9e5de;
+  border-radius: 12px;
+}
+.choice button {
+  margin-top: 9px;
+  color: #06533f;
+}
+.choice details {
+  line-height: 1.6;
+}
+.history h3 {
+  font-size: 14px;
+  margin: 14px 0 0;
+}
+.history article {
+  padding: 12px 0 0;
+  margin-top: 8px;
+}
+.event {
+  font-size: 12px;
+  margin: 5px 0;
+  border-left: 2px solid #9bd0b9;
+  padding-left: 8px;
+  overflow-wrap: anywhere;
+}
+.event time {
+  font-variant-numeric: tabular-nums;
+  color: #527468;
+  margin-right: 9px;
+}
+.urgent {
+  color: #a23716;
+  display: block;
+  margin: 7px 0;
+  font-size: 13px;
+}
+.rightside {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.detail {
+  margin-top: 0;
+}
+.detail fieldset {
+  width: 100%;
+}
+.detail .buttons {
+  align-items: stretch;
+}
+.panel .pair {
+  margin: 10px 0;
+}
+main > [role="status"],
+main > [role="alert"] {
+  position: sticky;
+  top: 8px;
+  z-index: 1001;
+  box-shadow: 0 2px 8px #0001;
+}
+main > [role="alert"] {
+  background: #fff0e7;
+}
+@media (min-width: 851px) {
+  .top {
+    margin: 15px 0;
+  }
+  .metrics {
+    padding: 11px 0;
+  }
+  .geo > .line {
+    padding: 10px 18px;
+  }
+  .queue {
+    position: sticky;
+    top: 10px;
+  }
+  .list {
+    max-height: 65vh;
+  }
+}
+@media (max-width: 850px) {
+  .stats {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .street {
+    height: 255px;
+  }
+  .detail {
+    order: -1;
+  }
+  .pin b {
+    font-size: 11px;
+  }
+  .partners fieldset > * {
+    width: 100%;
+  }
+  .line .legend {
+    gap: 8px;
+  }
+}
+@media (max-width: 500px) {
+  .stats {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.grid + .live {
+  margin-top: 15px;
 }

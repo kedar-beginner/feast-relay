@@ -9,12 +9,20 @@ import {
   remaining,
   simulate,
   demo,
-  recommendations,
+  matchReport,
   time,
   type State,
   type Plan,
 } from "./model";
-import { MapView } from "./Map";
+import { Geo } from "./Geo";
+import {
+  PartnerForm,
+  VolunteerControls,
+  Timeline,
+  LiveReport,
+  type Save,
+} from "./Operations";
+import { type Area, areas,offset,seedScenario, recoveryMessage, assignmentBody } from "./scenario";
 import "./style.css";
 const results: [string, number, number, number, number][] = [
   ["High disruption", 70.308, 96.943, 26.635, 11244.4],
@@ -77,12 +85,34 @@ const actions: Record<string, [string, string]> = {
   ACCEPTED: ["pickup", "Confirm pickup"],
   PICKED_UP: ["start-transit", "Start transit"],
   IN_TRANSIT: ["deliver", "Mark delivered"],
+  EXCEPTION: ["resume-transit", "Resume transit"],
 };
 const title = (s: string) => s.replaceAll("_", " ").toLowerCase();
+function nearby(area:Area){
+ const data=demo()
+ data.ngos[1].name="Community Food Bank"
+ data.donations[3].donorName="Central Market"
+ data.donations.forEach((x,i)=>x.pickupAddress=area.label+" · Sample pickup "+(i+1))
+ for(const p of [...data.donations,...data.volunteers,...data.ngos])Object.assign(p,offset(area,p.latitude-19.061,(p.longitude-72.844)*.945))
+ return data
+}
+function AreaPicker({area,change,disabled}:{area:Area;change:(a:Area)=>void;disabled:boolean}){
+ const [lat,L]=useState(String(area.lat)),[lon,G]=useState(String(area.lon)),[notice,N]=useState('')
+ function fill(a:Area){L(String(a.lat));G(String(a.lon));N(a.label)}
+ return <details className="panel" style={{marginBottom:12}}><summary>Sample location · {area.label} ({area.lat.toFixed(3)}, {area.lon.toFixed(3)})</summary>
+ <p>Use a preset or enter coordinates. Changing the location resets the browser demo. Existing API records stay unchanged.</p>
+ <fieldset disabled={disabled}>{areas.map(a=><button key={a.label} onClick={()=>{fill(a);change(a)}}>{a.label}</button>)}</fieldset>
+ <form onSubmit={e=>{e.preventDefault();change({label:'Custom area',lat:Number(lat),lon:Number(lon)})}}>
+ <fieldset disabled={disabled} style={{marginTop:12}}><label>Latitude<input required type="number" step="any" min="-84" max="84" value={lat} onChange={e=>L(e.target.value)}/></label>
+ <label>Longitude<input required type="number" step="any" min="-180" max="180" value={lon} onChange={e=>G(e.target.value)}/></label>
+ <button type="button" onClick={()=>{if(!navigator.geolocation)return N("Location unavailable. Enter coordinates.");N("Waiting for permission…");navigator.geolocation.getCurrentPosition(({coords})=>{L(coords.latitude.toFixed(2));G(coords.longitude.toFixed(2));N("Rounded location ready. Click Apply coordinates.")},()=>N("Location unavailable. Use a preset or coordinates."),{timeout:8000})}}>Use approximate location</button>
+ <button className="primary">Apply coordinates</button></fieldset><small>{notice} · Online maps request tiles for the viewed area. Use synthetic coordinates for public demos.</small></form></details>
+}
 function App() {
+ const [area,place]=useState(areas[0])
   const [live, mode] = useState(false),
     [tab, show] = useState(0),
-    [s, set] = useState<State>(demo),
+    [s, set] = useState<State>(()=>nearby(area)),
     [id, select] = useState("d0"),
     [q, search] = useState(""),
     [msg, say] = useState(""),
@@ -91,6 +121,23 @@ function App() {
     [form, open] = useState(false),
     [error, fail] = useState(""),
     [stamp, tick] = useState("");
+  const [report, describe] =
+    useState<Awaited<ReturnType<typeof matchReport>>>();
+  const [formKey, bump] = useState(0);
+  const [now, clock] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => clock(Date.now()), 10000);
+    return () => clearInterval(timer);
+  }, []);
+  const save: Save = (path, data, method = "PATCH") => {
+    run(async () => {
+      await api(path, method, data);
+      if (method === "POST") bump((x) => x + 1);
+      offer(null);
+      describe(undefined);
+      say(method === "POST" ? "Partner registered." : "Partner updated.");
+    });
+  };
   const revision = useRef(0);
   const d = s.donations.find((x) => x.id === id) ?? s.donations[0],
     a = d && current(s, d.id);
@@ -104,12 +151,13 @@ function App() {
   function choose(key: string) {
     select(key);
     offer(null);
+    describe(undefined);
     say("");
   }
   function reset(next: boolean) {
     revision.current++;
     mode(next);
-    set(next ? empty : demo());
+    set(next ? empty : nearby(area));
     choose("");
     search("");
     fail("");
@@ -124,7 +172,7 @@ function App() {
       if (rev === revision.current) {
         set(state);
         fail("");
-        tick(new Date().toLocaleTimeString());
+        tick(new Date().toISOString());
       }
     } catch (e) {
       if (rev === revision.current)
@@ -133,7 +181,7 @@ function App() {
   }
   useEffect(() => {
     if (!live || busy) return;
-    refresh();
+    if (!stamp) refresh();
     const timer = setInterval(refresh, 15000);
     return () => {
       clearInterval(timer);
@@ -142,48 +190,62 @@ function App() {
   }, [live, busy]);
   async function run(task: () => Promise<void>) {
     if (busy) return;
+    revision.current++;
     lock(true);
     say("");
     try {
       await task();
     } catch (e) {
-      say(String(e));
+      say("Error · " + (e instanceof Error ? e.message : String(e)));
     } finally {
+      if (live) await refresh();
       lock(false);
     }
   }
   async function act(action: string, p?: Plan) {
     await run(async () => {
       if (action === "plans") {
-        offer(live ? await recommendations(d.id) : plans(s, d).slice(0, 5));
+        if (live) {
+          const r = await matchReport(d.id);
+          describe(r);
+          offer(r.recommendations);
+        } else offer(plans(s, d).slice(0, 5));
         return;
       }
       if (live) {
-        if (action === "approve")
+        const root = "assignments/" + encodeURIComponent(a?.id ?? "") + "/";
+        let message = "Request completed.";
+        if (action === "approve" || action === "reject-donation")
           await api(
-            "donations/" + encodeURIComponent(d.id) + "/approve",
+            "donations/" +
+              encodeURIComponent(d.id) +
+              (action === "approve" ? "/approve" : "/reject"),
             "PATCH",
           );
-        else if (action === "assign")
-          await api("assignments", "POST", { donationId: d.id, ...p });
+        else if (action === "assign" && p)
+          await api("assignments", "POST", assignmentBody(d.id, p));
         else if (action === "recover")
-          await api(
-            "assignments/" + encodeURIComponent(a.id) + "/recover",
-            "POST",
-            {},
+          message = recoveryMessage(
+            await api(root + "recover", "POST", {}),
+            volunteer,
           );
-        else
-          await api(
-            "assignments/" + encodeURIComponent(a.id) + "/" + action,
-            "PATCH",
-            {
-              expectedVersion: a.version,
-              ...(action === "reject"
-                ? { reasonCode: "VOLUNTEER_DECLINED" }
-                : {}),
-            },
-          );
-        say("Request completed. Check the updated assignment below.");
+        else {
+          const reasons: Record<string, string> = {
+            reject: "VOLUNTEER_DECLINED",
+            cancel: "VEHICLE_BREAKDOWN",
+            "report-exception": "TRAFFIC_DISRUPTION",
+          };
+          const result = await api(root + action, "PATCH", {
+            expectedVersion: a.version,
+            ...(reasons[action] ? { reasonCode: reasons[action] } : {}),
+          });
+          message = result.recovery
+            ? recoveryMessage(result.recovery, volunteer)
+            : ["reject", "cancel"].includes(action)
+              ? "Assignment released. Use Request recovery to search for a replacement."
+              : "Assignment updated.";
+        }
+        say(message);
       } else {
         const next = simulate(s, d.id, action, p);
         set(next);
@@ -200,8 +262,15 @@ function App() {
         } else say("Demo updated · " + title(action.replace("-", " ")));
       }
       offer(null);
+      describe(undefined);
     });
   }
+  const due = !!(
+    live &&
+    a?.status === "ASSIGNED" &&
+    a.acceptanceDeadline &&
+    Date.parse(a.acceptanceDeadline) <= now
+  );
   const filtered = s.donations.filter((x) =>
     (x.donorName + " " + x.foodName + " " + x.pickupAddress)
       .toLowerCase()
@@ -217,9 +286,13 @@ function App() {
           <nav>
             {labels.map((l, i) => (
               <button
+                disabled={busy}
                 key={l}
                 className={tab === i ? "on" : ""}
-                onClick={() => show(i)}
+                onClick={() => {
+                  show(i);
+                  say("");
+                }}
               >
                 {l}
               </button>
@@ -249,9 +322,9 @@ function App() {
                     (error
                       ? "Disconnected"
                       : stamp
-                        ? "Synced " + stamp
+                        ? "Synced " + new Date(stamp).toLocaleTimeString()
                         : "Connecting")
-                  : "Mumbai · Interactive demo"}
+                  : area.label+" · Interactive demo"}
             </small>
             <h1>
               {["Rescue dispatch", "Partner network", "Recovery impact"][tab]}
@@ -268,7 +341,7 @@ function App() {
               {tab === 0 && (
                 <button
                   className="primary"
-                  disabled={busy || (live && !stamp)}
+                  disabled={busy || (live && (!stamp || !!error))}
                   onClick={() => {
                     open(!form);
                     say("");
@@ -280,8 +353,51 @@ function App() {
             </div>
           )}
         </div>
+        {tab===0&&(!live||(stamp&&!error&&Object.values(s).every(rows=>!rows.length)))&&<AreaPicker area={area} disabled={busy} change={x=>{place(x);open(false);if(!live){set(nearby(x));choose("d0");search("")}}}/>}
+        {busy && (
+          <div className="pending" role="status">
+            Updating records…
+          </div>
+        )}
         {error && tab !== 2 && <p role="alert">{error}</p>}
-        {msg && tab === 0 && <p role="status">{msg}</p>}
+        {msg && !busy && tab !== 2 && (
+          <p role={msg.startsWith("Error") ? "alert" : "status"}>{msg}</p>
+        )}
+        {live &&
+          tab === 0 &&
+          stamp &&
+          !error &&
+          Object.values(s).every((rows) => !rows.length) && (
+            <div className="panel starter line">
+              <div>
+                <h2>Try a 180-meal rescue</h2>
+                <p>
+                  Add three volunteers, two NGOs and an approved pickup to this
+                  empty API.
+                </p>
+              </div>
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() => {
+                  if (
+                    confirm(
+                      "Create six synthetic records on this development server?",
+                    )
+                  )
+                    run(async () => {
+                      const key = await seedScenario(area);
+                      choose(key);
+                      open(false);
+                      search("");
+                      say("Sample ready. Find matches and assign a volunteer.");
+                    });
+                }}
+              >
+                Load sample rescue
+              </button>
+            </div>
+          )}
         {tab === 0 && form && (
           <form
             className="panel"
@@ -297,7 +413,7 @@ function App() {
                   quantity: Number(values.quantity),
                   latitude: Number(values.latitude),
                   longitude: Number(values.longitude),
-                  pickupAvailableAt: time(5),
+                  pickupAvailableAt: time(0),
                   deliveryDeadline: time(Number(values.minutes)),
                 };
                 const item = live
@@ -320,8 +436,8 @@ function App() {
               ["foodName", "Food"],
               ["pickupAddress", "Pickup address"],
               ["quantity", "Meals", 80, 1, 100000],
-              ["latitude", "Latitude", 19.058, -90, 90],
-              ["longitude", "Longitude", 72.841, -180, 180],
+              ["latitude", "Latitude", area.lat, -90, 90],
+              ["longitude", "Longitude", area.lon, -180, 180],
               ["minutes", "Deadline in minutes", 90, 10, 1440],
             ].map(([k, l, value, min, max]) => (
               <label key={k}>
@@ -329,7 +445,7 @@ function App() {
                 <input
                   required
                   name={String(k)}
-                  type={value ? "number" : "text"}
+                  type={value !== undefined ? "number" : "text"}
                   defaultValue={value}
                   min={min}
                   max={max}
@@ -345,7 +461,7 @@ function App() {
                 <option>NON_VEG</option>
               </select>
             </label>
-            <small>Pickup opens in 5 minutes.</small>
+            <small>Ready for pickup now.</small>
             <button className="primary" disabled={busy}>
               Submit donation
             </button>
@@ -384,6 +500,16 @@ function App() {
                 </div>
               ))}
             </div>
+            {live && stamp && !error && tab === 1 && (
+              <LiveReport stamp={stamp} />
+            )}
+            {tab === 1 && live && (
+              <PartnerForm
+                key={formKey}
+                save={save}
+                disabled={busy || !!error || !stamp}
+              />
+            )}
             {tab === 1 ? (
               <div className="grid">
                 <section className="panel">
@@ -397,6 +523,13 @@ function App() {
                       <small>
                         {v.vehicleType} · {v.capacity} meals
                       </small>
+                      {live && (
+                        <VolunteerControls
+                          v={v}
+                          save={save}
+                          disabled={busy || !!error}
+                        />
+                      )}
                     </article>
                   ))}
                 </section>
@@ -422,6 +555,28 @@ function App() {
                         {n.receivedQuantity} received · {n.reservedCapacity}{" "}
                         reserved
                       </small>
+                      {live && (
+                        <div className="controls">
+                          <button
+                            disabled={
+                              busy ||
+                              !!error ||
+                              (n.status === "ACTIVE" && n.reservedCapacity > 0)
+                            }
+                            onClick={() =>
+                              save("ngos/" + n.id + "/status", {
+                                status:
+                                  n.status === "ACTIVE" ? "INACTIVE" : "ACTIVE",
+                              })
+                            }
+                          >
+                            {n.status === "ACTIVE" ? "Deactivate" : "Activate"}
+                          </button>
+                          {n.status === "ACTIVE" && n.reservedCapacity > 0 && (
+                            <small> Reserved meals pending</small>
+                          )}
+                        </div>
+                      )}
                     </article>
                   ))}
                 </section>
@@ -452,6 +607,19 @@ function App() {
                           <strong>{x.quantity}</strong>
                         </div>
                         <p>{x.foodName}</p>
+                        {!["DELIVERED", "REJECTED", "EXPIRED"].includes(
+                          x.status,
+                        ) &&
+                          Date.parse(x.deliveryDeadline) - now <= 1800000 && (
+                            <strong className="urgent">
+                              {Date.parse(x.deliveryDeadline) <= now
+                                ? "Deadline passed"
+                                : Math.ceil(
+                                    (Date.parse(x.deliveryDeadline) - now) /
+                                      60000,
+                                  ) + " min left"}
+                            </strong>
+                          )}
                         <div className="line">
                           <em>
                             {title(
@@ -479,7 +647,7 @@ function App() {
                     </p>
                   )}
                 </section>
-                <div>
+                <div className="rightside">
                   <section className="panel geo">
                     <div className="line">
                       <h2>Dispatch map</h2>
@@ -489,10 +657,10 @@ function App() {
                         <b>■ NGO</b>
                       </div>
                     </div>
-                    <MapView
+                    <Geo
                       s={s}
                       d={d}
-                      demo={!live}
+                      demo={false}
                       select={(key) => {
                         if (!busy) choose(key);
                       }}
@@ -510,7 +678,23 @@ function App() {
                         {d.foodName} · {d.pickupAddress} · Due{" "}
                         {new Date(d.deliveryDeadline).toLocaleString()}
                       </p>
-                      {a && (
+                      {a?.decision && (
+                        <p>
+                          Score {a.decision.matchingScore.toFixed(1)} ·{" "}
+                          {title(a.decision.riskLevel)} risk ·{" "}
+                          {a.decision.estimatedDurationMinutes.toFixed(1)} min
+                          estimate ·{" "}
+                          {a.decision.deadlineSlackMinutes.toFixed(1)} min
+                          buffer
+                        </p>
+                      )}
+                      {a?.acceptanceDeadline && a.status === "ASSIGNED" && (
+                        <p>
+                          Accept by{" "}
+                          {new Date(a.acceptanceDeadline).toLocaleTimeString()}
+                        </p>
+                      )}
+                      {a && status !== "AVAILABLE" && (
                         <div className="pair">
                           <div>
                             <small>Volunteer</small>
@@ -551,7 +735,64 @@ function App() {
                                 Request recovery
                               </button>
                             )}
-                          {a && actions[status] && (
+                          {live && status === "PENDING_APPROVAL" && (
+                            <button
+                              className="danger"
+                              onClick={() =>
+                                confirm("Reject donation?") &&
+                                act("reject-donation")
+                              }
+                            >
+                              Reject donation
+                            </button>
+                          )}
+                          {live && status === "ACCEPTED" && (
+                            <button
+                              className="danger"
+                              onClick={() =>
+                                confirm("Cancel for a vehicle breakdown?") &&
+                                act("cancel")
+                              }
+                            >
+                              Vehicle breakdown
+                            </button>
+                          )}
+                          {live &&
+                            ["PICKED_UP", "IN_TRANSIT"].includes(status) && (
+                              <button
+                                className="danger"
+                                onClick={() =>
+                                  confirm("Record a traffic disruption?") &&
+                                  act("report-exception")
+                                }
+                              >
+                                Report traffic delay
+                              </button>
+                            )}
+                          {due && (
+                            <button
+                              onClick={() =>
+                                confirm(
+                                  "Process all overdue assignments on the server?",
+                                ) &&
+                                run(async () => {
+                                  const r = await api(
+                                    "assignments/process-timeouts",
+                                    "POST",
+                                    {},
+                                  );
+                                  say(
+                                    "Processed " +
+                                      r.processedCount +
+                                      " timeouts.",
+                                  );
+                                })
+                              }
+                            >
+                              Process overdue assignments
+                            </button>
+                          )}
+                          {a && !due && actions[status] && (
                             <button
                               className="primary"
                               onClick={() => act(actions[status][0])}
@@ -559,7 +800,7 @@ function App() {
                               {actions[status][1]}
                             </button>
                           )}
-                          {a && status === "ASSIGNED" && (
+                          {a && !due && status === "ASSIGNED" && (
                             <button
                               className="danger"
                               onClick={() => {
@@ -575,32 +816,78 @@ function App() {
                               {live ? "Reject assignment" : "Simulate decline"}
                             </button>
                           )}
+                          {status === "AVAILABLE" && report && (
+                            <div className="report">
+                              <b>{report.message}</b>
+                              {report.matchingSummary && (
+                                <p>
+                                  {report.matchingSummary.evaluatedCombinations}{" "}
+                                  plans evaluated ·{" "}
+                                  {report.matchingSummary.feasibleCombinations}{" "}
+                                  feasible
+                                </p>
+                              )}
+                              {report.rejectionSummary?.map((r) => (
+                                <small key={r.message}>
+                                  {r.count} × {r.message}{" "}
+                                </small>
+                              ))}
+                            </div>
+                          )}
                           {status === "AVAILABLE" &&
                             options?.map((p, i) => (
-                              <button key={i} onClick={() => act("assign", p)}>
-                                Assign · {volunteer(p.volunteerId)} →{" "}
-                                {ngo(p.ngoId)}
-                              </button>
+                              <div
+                                className="choice"
+                                key={p.volunteerId + p.ngoId}
+                              >
+                                <div className="line">
+                                  <b>
+                                    #{i + 1} · {volunteer(p.volunteerId)} →{" "}
+                                    {ngo(p.ngoId)}
+                                  </b>
+                                  {p.score != null && (
+                                    <strong>Score {p.score}</strong>
+                                  )}
+                                </div>
+                                {p.tier && (
+                                  <p>
+                                    {p.tier} · {p.riskLevel} risk ·{" "}
+                                    {p.estimatedRoadDistanceKm} km est. ·{" "}
+                                    {p.estimatedDurationMinutes} min ·{" "}
+                                    {p.slackMinutes} min slack
+                                  </p>
+                                )}
+                                {p.explanation && (
+                                  <details>
+                                    <summary>Why this match?</summary>
+                                    {p.explanation.map((x) => (
+                                      <p key={x}>{x}</p>
+                                    ))}
+                                  </details>
+                                )}
+                                <button
+                                  disabled={p.tier === "FALLBACK"}
+                                  onClick={() => act("assign", p)}
+                                >
+                                  {p.tier === "FALLBACK"
+                                    ? "Review required"
+                                    : "Assign " + volunteer(p.volunteerId)}
+                                </button>
+                              </div>
                             ))}
                           {options?.length === 0 && (
                             <small>No eligible matches found.</small>
                           )}
                         </fieldset>
                       </div>
-                      {s.assignments
-                        .filter((x) => x.donationId === d.id)
-                        .map((x) => (
-                          <p key={x.id}>
-                            {x.recoveryOfAssignmentId
-                              ? "↳ Recovery"
-                              : "Assignment"}{" "}
-                            · {volunteer(x.volunteerId)} · {title(x.status)}
-                          </p>
-                        ))}
+                      <Timeline s={s} id={d.id} />
                     </section>
                   )}
                 </div>
               </div>
+            )}
+            {live && stamp && !error && tab === 0 && (
+              <LiveReport stamp={stamp} />
             )}
           </>
         )}

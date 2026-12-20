@@ -5,6 +5,7 @@ export type Point = {
   status: string;
 };
 export type Donation = Point & {
+  pickupAvailableAt?: string;
   donorName: string;
   foodName: string;
   quantity: number;
@@ -29,6 +30,20 @@ export type Assignment = {
   volunteerId: string;
   version: number;
   status: string;
+  history?: {
+    timestamp: string;
+    toStatus: string;
+    reasonCode: string | null;
+    actor: string;
+  }[];
+  decision?: {
+    matchingScore: number;
+    riskLevel: string;
+    estimatedDurationMinutes: number;
+    deadlineSlackMinutes: number;
+  };
+  performance?: { deliveredOnTime: boolean; lateByMinutes: number };
+  acceptanceDeadline?: string;
   recoveryOfAssignmentId?: string;
   createdAt: string;
 };
@@ -126,20 +141,28 @@ export function demo(): State {
     volunteers,
     ngos,
     donations,
-    assignments: donations
-      .slice(0, 3)
-      .map((d, i) => ({
-        id: "a" + i,
-        donationId: d.id,
-        volunteerId: "v" + i,
-        ngoId: "n" + i,
-        status: d.status,
-        version: 1,
-        createdAt: time(-8),
-      })),
+    assignments: donations.slice(0, 3).map((d, i) => ({
+      id: "a" + i,
+      donationId: d.id,
+      volunteerId: "v" + i,
+      ngoId: "n" + i,
+      status: d.status,
+      version: 1,
+      createdAt: time(-8),
+    })),
   };
 }
-export type Plan = { volunteerId: string; ngoId: string };
+export type Plan = {
+  volunteerId: string;
+  ngoId: string;
+  score?: number;
+  tier?: string;
+  riskLevel?: string;
+  estimatedRoadDistanceKm?: number;
+  estimatedDurationMinutes?: number;
+  slackMinutes?: number;
+  explanation?: string[];
+};
 export function plans(s: State, d: Donation, exclude = "") {
   return s.volunteers
     .filter(
@@ -223,11 +246,21 @@ export async function api(path: string, method = "GET", body?: unknown) {
         : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
+  }).catch((e) => {
+    throw Error(
+      path + " · " + e.message + " · Check the Vite proxy and backend.",
+    );
   });
   const result = await response.json().catch(() => null);
   if (!result || !response.ok || result.success === false)
     throw Error(
-      result?.message || "API unavailable. Check port 3000 and /api/v1.",
+      path +
+        " · " +
+        (result?.errors
+          ?.map((e: { message: string }) => e.message)
+          .join(" / ") ||
+          result?.message ||
+          "Check Vite and the API on port 3000."),
     );
   return result.data;
 }
@@ -239,16 +272,30 @@ export async function load(): Promise<State> {
     throw Error("Expected four arrays in API data. Check the response format.");
   return { donations, volunteers, ngos, assignments };
 }
-export async function recommendations(id: string): Promise<Plan[]> {
+export async function matchReport(
+  id: string,
+): Promise<{
+  message: string;
+  recommendations: Plan[];
+  matchingSummary?: {
+    evaluatedCombinations: number;
+    feasibleCombinations: number;
+  };
+  rejectionSummary?: { message: string; count: number }[];
+}> {
   const data = await api(
     "donations/" + encodeURIComponent(id) + "/recommendations?limit=5",
   );
   const rows = data?.recommendations ?? data;
   if (!Array.isArray(rows)) throw Error("Unexpected recommendations format");
-  return rows.map((r) => {
+  const items = rows.map((r) => {
     const volunteerId = r.volunteerId ?? r.volunteer?.id,
       ngoId = r.ngoId ?? r.ngo?.id;
     if (!volunteerId || !ngoId) throw Error("Missing recommendation IDs");
-    return { volunteerId, ngoId };
+    return r.volunteerId && r.ngoId ? r : { volunteerId, ngoId };
   });
+  return { ...data, recommendations: items };
+}
+export async function recommendations(id: string) {
+  return (await matchReport(id)).recommendations;
 }

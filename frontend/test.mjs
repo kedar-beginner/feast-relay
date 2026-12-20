@@ -64,3 +64,39 @@ test("API errors are surfaced", async (t) => {
   );
   await assert.rejects(load(), /Conflict/);
 });
+import {
+  assignmentBody,
+  recoveryMessage,
+  seedScenario,
+} from "./src/scenario.ts";
+test("strict assignment body excludes rank and scoring details", () => {
+  assert.deepEqual(
+    assignmentBody("d", {
+      volunteerId: "v",
+      ngoId: "n",
+      tier: "PREFERRED",
+      rank: 1,
+      score: 98,
+    }),
+    { donationId: "d", volunteerId: "v", ngoId: "n" },
+  );
+  assert.throws(() => assignmentBody("d", { tier: "FALLBACK" }), /Fallback/);
+});
+test("manual intervention is visible even for a successful HTTP request", () => {
+  assert.match(
+    recoveryMessage(
+      { outcome: "NO_REPLACEMENT_FOUND", requiresManualIntervention: true },
+      String,
+    ),
+    /Coordinator review/,
+  );
+});
+test("sample loader stops before writing to a populated API", async (t) => {
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    calls.push(init.method);
+    return Response.json({ data: url.endsWith("ngos") ? [{ id: "n" }] : [] });
+  });
+  await assert.rejects(seedScenario(), /empty local server/);
+  assert.deepEqual(calls, ["GET", "GET", "GET", "GET"]);
+});
