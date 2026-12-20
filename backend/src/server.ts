@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { guarded, startStorage } from "./database/durable.js";
 
 import app from "./app.js";
 
@@ -23,11 +24,13 @@ const schedulerConfig =
 
 
 const timeoutScheduler = new TimeoutScheduler(
-    assignmentService,
+    guarded(assignmentService),
 
     schedulerConfig,
 );
 
+
+await startStorage();
 
 const server = app.listen(PORT, () => {
 

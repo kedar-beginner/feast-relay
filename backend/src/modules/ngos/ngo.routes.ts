@@ -1,3 +1,4 @@
+import { guarded } from "../../database/durable.js";
 import { Router } from "express";
 
 import { NgoController } from "./ngo.controller.js";
@@ -21,7 +22,7 @@ export const ngoService =
   new NgoService(ngoRepository);
 
 const ngoController =
-  new NgoController(ngoService);
+  new NgoController(guarded(ngoService));
 
 router.post("/", ngoController.createNgo);
 

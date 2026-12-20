@@ -1,3 +1,4 @@
+import { guarded } from "../../database/durable.js";
 import { Router } from "express";
 
 import {
@@ -25,7 +26,7 @@ export const donationService =
   new DonationService(donationRepository);
 
 const donationController =
-  new DonationController(donationService);
+  new DonationController(guarded(donationService));
 
 router.post(
   "/",
